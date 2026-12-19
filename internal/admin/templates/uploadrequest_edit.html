@@ -2,8 +2,8 @@
 <div class="nc-panel" data-label="Upload request link">
   <a href="{{.AdminPath}}/upload-requests">&larr; Upload requests</a>
   &nbsp; <a href="{{.URL}}" target="_blank" rel="noopener">{{.URL}}</a>
-  <p class="nc-hint">Collection <b>{{.Collection}}</b> (fixed) · status {{.Status}} · {{.FilesUploaded}} file{{if ne .FilesUploaded 1}}s{{end}} uploaded.
-    Changes apply to uploads from now on. Files already uploaded keep the folder and metadata they were uploaded with.</p>
+  <p class="nc-hint">Status {{.Status}} · {{.FilesUploaded}} file{{if ne .FilesUploaded 1}}s{{end}} uploaded.
+    Changes apply to uploads from now on. Files already uploaded stay in their collection and folder and keep the metadata they were uploaded with.</p>
 </div>
 {{template "uploadrequest_edit_panel" .}}
 {{end}}
@@ -11,6 +11,11 @@
 {{define "uploadrequest_edit_panel"}}
 <div id="uploadrequest-edit-panel" class="nc-panel" data-label="Settings">
   <form class="nc-form" hx-post="{{.AdminPath}}/upload-requests/{{.RequestID}}" hx-target="#uploadrequest-edit-panel" hx-swap="outerHTML">
+    <label title="Where new uploads land. Files already uploaded stay in their collection; the collection's own settings apply to new uploads.">Collection
+      <select name="collection" required>
+        {{$cur := .Collection}}{{range .Collections}}<option value="{{.}}"{{if eq . $cur}} selected{{end}}>{{.}}</option>{{end}}
+      </select>
+    </label>
     {{template "uploadrequest_fields" .}}
     <button class="nc-button" type="submit" data-shortcut="s">Save</button>
   </form>

@@ -166,6 +166,10 @@ func TestEditUploadRequest(t *testing.T) {
 	if err := ha.st.CloseUploadRequest(ctx, ur.RequestID, store.UploadRequestClosed, time.Now()); err != nil {
 		t.Fatalf("close: %v", err)
 	}
+	other := &store.Collection{Name: "archive", Metadata: []byte(`{}`)}
+	if err := ha.st.CreateCollection(ctx, other); err != nil {
+		t.Fatalf("create collection: %v", err)
+	}
 	id := &session.Identity{Subject: "u1", Email: "admin@example.com", Expiry: time.Now().Add(time.Hour)}
 
 	rec := httptest.NewRecorder()
@@ -177,6 +181,7 @@ func TestEditUploadRequest(t *testing.T) {
 	for _, want := range []string{
 		`value="Old label"`, `value="old"`, `value="5"`, `value="10MB"`,
 		`<option value="unlisted" selected>`, `name="single_use" value="on" checked`,
+		`<option value="inbox" selected>`, `<option value="archive">`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("edit page lacks %s", want)
@@ -196,6 +201,7 @@ func TestEditUploadRequest(t *testing.T) {
 		return rec.Body.String()
 	}
 	body := save(url.Values{
+		"collection":      {"archive"},
 		"target_folder":   {"new"},
 		"label":           {"New label"},
 		"description":     {"Added later"},
@@ -208,6 +214,9 @@ func TestEditUploadRequest(t *testing.T) {
 	got, err := ha.st.GetUploadRequest(ctx, ur.RequestID)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if got.CollectionID != other.ID {
+		t.Errorf("collection_id = %d, want %d (archive)", got.CollectionID, other.ID)
 	}
 	if got.TargetFolder != "new" || got.Label == nil || *got.Label != "New label" ||
 		got.Description == nil || *got.Description != "Added later" {
@@ -222,6 +231,10 @@ func TestEditUploadRequest(t *testing.T) {
 	}
 	if got.Status != store.UploadRequestClosed {
 		t.Errorf("status = %q, want closed (saving must not reopen)", got.Status)
+	}
+
+	if body := save(url.Values{"collection": {"nope"}, "label": {"New label"}}); !strings.Contains(body, "unknown collection: nope") {
+		t.Errorf("unknown collection: want an error, body %s", body)
 	}
 
 	// Invalid input changes nothing and shows the stored settings again.

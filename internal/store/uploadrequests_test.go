@@ -367,6 +367,7 @@ func TestUpdateUploadRequest_AllSettings(t *testing.T) {
 		t.Fatalf("CreateUploadRequest: %v", err)
 	}
 	stale := *ur // an editor's copy, loaded while the link was still active
+	other := mustCollection(t, s, ctx, "other")
 
 	if err := s.CloseUploadRequest(ctx, ur.RequestID, UploadRequestClosed, fixedNow); err != nil {
 		t.Fatalf("CloseUploadRequest: %v", err)
@@ -375,6 +376,7 @@ func TestUpdateUploadRequest_AllSettings(t *testing.T) {
 	label, desc := "Q2", "PDF please"
 	maxFiles, maxSize := int64(5), int64(1024)
 	exp := fixedNow.Add(24 * time.Hour)
+	stale.CollectionID = other.ID
 	stale.TargetFolder = "q2"
 	stale.Label, stale.Description = &label, &desc
 	stale.FileMetadata = []byte(`{"access":{"visibility":"unlisted"}}`)
@@ -390,6 +392,9 @@ func TestUpdateUploadRequest_AllSettings(t *testing.T) {
 	}
 	if got.Status != UploadRequestClosed {
 		t.Errorf("status = %q, want %q (an edit must not reopen the link)", got.Status, UploadRequestClosed)
+	}
+	if got.CollectionID != other.ID {
+		t.Errorf("collection_id = %d, want %d", got.CollectionID, other.ID)
 	}
 	if got.TargetFolder != "q2" || got.Label == nil || *got.Label != label || got.Description == nil || *got.Description != desc {
 		t.Errorf("folder/label/description = %q/%v/%v", got.TargetFolder, got.Label, got.Description)

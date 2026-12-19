@@ -227,6 +227,7 @@ type uploadRequestEditData struct {
 	RequestID            string
 	URL                  string
 	Collection           string
+	Collections          []string // choices for the edit form's collection select
 	Status               string
 	FilesUploaded        int64
 	TargetFolder         string
@@ -278,6 +279,18 @@ func (h *Handler) saveUploadRequest(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	if name := r.FormValue("collection"); msg == "" && name != "" {
+		c, err := h.store.GetCollectionByName(ctx, name)
+		switch {
+		case errors.Is(err, store.ErrNotFound):
+			msg = "unknown collection: " + name
+		case err != nil:
+			http.Error(w, "looking up collection: "+err.Error(), http.StatusInternalServerError)
+			return
+		default:
+			edited.CollectionID = c.ID
+		}
+	}
 	if msg == "" {
 		if err := h.store.UpdateUploadRequest(ctx, &edited); err != nil {
 			msg = "saving upload request: " + err.Error()
@@ -327,7 +340,16 @@ func (h *Handler) uploadRequestEditData(r *http.Request, ur *store.UploadRequest
 	if err != nil {
 		return uploadRequestEditData{}, err
 	}
+	cols, err := h.store.ListCollections(r.Context())
+	if err != nil {
+		return uploadRequestEditData{}, err
+	}
+	names := make([]string, 0, len(cols))
+	for _, col := range cols {
+		names = append(names, col.Name)
+	}
 	d := uploadRequestEditData{
+		Collections:          names,
 		AdminPath:            h.cfg.Admin.Path,
 		RequestID:            ur.RequestID,
 		URL:                  h.uploadRequestURL(ur.RequestID),

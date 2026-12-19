@@ -76,6 +76,9 @@ func TestE2E_UploadRequestUpdate(t *testing.T) {
 	if code, _, errOut := e.run("collection", "create", "inbox"); code != exitOK {
 		t.Fatalf("create collection: code=%d err=%s", code, errOut)
 	}
+	if code, _, errOut := e.run("collection", "create", "archive"); code != exitOK {
+		t.Fatalf("create collection archive: code=%d err=%s", code, errOut)
+	}
 	code, out, errOut := e.run("--output", "json", "upload-request", "create", "inbox",
 		"--label", "Old", "--max-files", "5", "--no-index", "--expires-in", "7d", "--single-use")
 	if code != exitOK {
@@ -88,13 +91,17 @@ func TestE2E_UploadRequestUpdate(t *testing.T) {
 
 	code, out, errOut = e.run("--output", "json", "upload-request", "update", ur.RequestID,
 		"--description", "PDF please", "--unlisted", "--allow-uploader-access",
-		"--max-files", "0", "--no-expiry", "--single-use=false", "--target-folder", "drop")
+		"--max-files", "0", "--no-expiry", "--single-use=false", "--target-folder", "drop",
+		"--collection", "archive")
 	if code != exitOK {
 		t.Fatalf("update: code=%d err=%s", code, errOut)
 	}
 	var got apiclient.UploadRequest
 	if err := json.Unmarshal([]byte(out), &got); err != nil {
 		t.Fatalf("update json: %v (%s)", err, out)
+	}
+	if got.Collection != "archive" {
+		t.Errorf("collection = %q, want archive", got.Collection)
 	}
 	if got.Label == nil || *got.Label != "Old" {
 		t.Errorf("label = %v, want unchanged", got.Label)

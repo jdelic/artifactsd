@@ -191,8 +191,8 @@ artifactctl upload-request create <collection>
         [--allow-overwrite]
 artifactctl upload-request list
 artifactctl upload-request show <request-id>
-artifactctl upload-request update <request-id>    # any create flag except <collection>,
-        [--no-expiry]                             # plus --no-expiry; only flags given change
+artifactctl upload-request update <request-id>    # any create flag, plus --collection
+        [--collection <name>] [--no-expiry]       # and --no-expiry; only flags given change
 artifactctl upload-request close <request-id>     # stop new uploads; keep files
 artifactctl upload-request revoke <request-id>    # permanent
 artifactctl upload-request submissions <request-id>
@@ -214,9 +214,10 @@ uploaders see (default "Upload files") and names the link in lists;
 `update` changes only the flags you pass: `--label ""` clears a text setting,
 `--max-files 0` / `--max-file-size 0` lift a limit, `--no-expiry` removes the
 expiry, and booleans turn off with an explicit value (`--single-use=false`).
-Visibility/crawl flags are merged into the link's existing file metadata. New
-settings apply to later uploads only: files already uploaded keep the folder
-and metadata they were uploaded with. The admin UI's upload request list links
+Visibility/crawl flags are merged into the link's existing file metadata.
+`--collection` moves the link to another collection. New settings apply to
+later uploads only: files already uploaded stay in their collection and folder
+and keep the metadata they were uploaded with. The admin UI's upload request list links
 each link to an edit page with the same settings.
 
 ### Listing & crawl

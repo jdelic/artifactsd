@@ -279,14 +279,17 @@ already-closed link. Neither deletes uploaded files.
 see (default "Upload files"); it also names the link in lists. `description`
 is shown below it. Neither changes the uploaded files.
 
-**Editing** (`PATCH`) takes any create field except `collection`; omitted fields
-keep their value. `""` clears `target_folder` (collection root), `label`,
+**Editing** (`PATCH`) takes any create field; omitted fields keep their value.
+`collection` moves the link to another existing collection (`404` if it does
+not exist). `""` clears `target_folder` (collection root), `label`,
 `description` and `expires_at`; `0` lifts `max_files` and `max_file_size`.
 `file_metadata` replaces the stored document (send the whole document; files
 again default to private), and the same validation as on create applies, e.g.
 `allow_uploader_access` still needs public or unlisted files. `expires_at` must
 be in the future. The changes apply to uploads from then on: **files already
-uploaded keep the folder and metadata they were uploaded with.** `PATCH
+uploaded stay in their collection and folder and keep the metadata they were
+uploaded with.** After a move, the new collection's own settings apply to new
+uploads, and `files_uploaded` keeps counting toward `max_files`. `PATCH
 {"status":"closed"}` only closes an active link; a closed, revoked or expired
 link keeps its status.
 

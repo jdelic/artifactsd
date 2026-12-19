@@ -59,3 +59,33 @@ func TestEdit_AppliesToNewUploadsOnly(t *testing.T) {
 		}
 	}
 }
+
+// TestEdit_MoveToAnotherCollection: after the link moves, new uploads land in
+// the new collection; files uploaded before stay in the old one.
+func TestEdit_MoveToAnotherCollection(t *testing.T) {
+	ts := newDemo(t)
+	createCollection(t, ts, "other")
+	id := createLink(t, ts, `{"collection":"demo","target_folder":"in"}`)
+	if code, b := upload(t, ts, id, part{"first.txt", "1"}); code != http.StatusOK {
+		t.Fatalf("upload before move: %d %s", code, b)
+	}
+	b := mustAPI(t, ts, http.MethodPatch, "/api/v1/upload-requests/"+id, `{"collection":"other"}`)
+	if !strings.Contains(string(b), `"collection":"other"`) {
+		t.Fatalf("patch response: %s", b)
+	}
+	if code, b := upload(t, ts, id, part{"second.txt", "2"}); code != http.StatusOK {
+		t.Fatalf("upload after move: %d %s", code, b)
+	}
+	if got, ok := fileContent(t, ts, "demo", "in/first.txt"); !ok || got != "1" {
+		t.Errorf("demo/in/first.txt = %q, %v; want it kept", got, ok)
+	}
+	if got, ok := fileContent(t, ts, "other", "in/second.txt"); !ok || got != "2" {
+		t.Errorf("other/in/second.txt = %q, %v; want the new upload there", got, ok)
+	}
+	assertAbsent(t, ts, "demo", "in/second.txt")
+	assertAbsent(t, ts, "other", "in/first.txt")
+
+	if code, _ := apiDo(t, ts, http.MethodPatch, "/api/v1/upload-requests/"+id, `{"collection":"nope"}`); code != http.StatusNotFound {
+		t.Errorf("move to unknown collection = %d, want 404", code)
+	}
+}

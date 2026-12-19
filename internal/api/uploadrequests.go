@@ -99,9 +99,10 @@ type createUploadRequestBody struct {
 
 // patchUploadRequestBody holds the settings PATCH may change; an omitted field
 // keeps its value. "" clears label, description and expires_at; 0 lifts
-// max_files and max_file_size; file_metadata replaces the stored document. The
-// collection cannot change. Files already uploaded keep their metadata.
+// max_files and max_file_size; file_metadata replaces the stored document.
+// Files already uploaded stay where they are and keep their metadata.
 type patchUploadRequestBody struct {
+	Collection           *string         `json:"collection,omitempty"`
 	TargetFolder         *string         `json:"target_folder,omitempty"`
 	Label                *string         `json:"label,omitempty"`
 	Description          *string         `json:"description,omitempty"`
@@ -259,6 +260,19 @@ func (h *Handler) patchUploadRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if req.Collection != nil && *req.Collection != c.Name {
+		nc, err := h.store.GetCollectionByName(r.Context(), *req.Collection)
+		if errors.Is(err, store.ErrNotFound) {
+			writeError(w, http.StatusNotFound, CodeNotFound, "collection does not exist")
+			return
+		}
+		if err != nil {
+			h.internalServerError(w, "lookup collection", err)
+			return
+		}
+		c = nc
+		ur.CollectionID = nc.ID
+	}
 	if req.TargetFolder != nil {
 		ur.TargetFolder = ""
 		if strings.TrimSpace(*req.TargetFolder) != "" {

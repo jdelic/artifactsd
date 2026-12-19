@@ -209,7 +209,7 @@ M2 launch).
 POST   /api/v1/upload-requests              create
 GET    /api/v1/upload-requests              list (paginated)
 GET    /api/v1/upload-requests/{id}         get one
-PATCH  /api/v1/upload-requests/{id}         update settings (all but collection), or close
+PATCH  /api/v1/upload-requests/{id}         update settings (incl. collection), or close
 DELETE /api/v1/upload-requests/{id}         revoke (sets status=revoked, revoked_at)
 GET    /api/v1/upload-requests/{id}/submissions   list submissions (files uploaded count, date)
 ```
@@ -256,13 +256,17 @@ GET    /api/v1/upload-requests/{id}/submissions   list submissions (files upload
 { "label": "Updated label", "expires_at": "2026-09-01T00:00:00Z" }
 ```
 
-Every create field except `collection` may change; omitted fields keep their
-value. `""` clears `target_folder`, `label`, `description` and `expires_at`;
+Every create field may change, including `collection` (moves the link; 404
+for an unknown collection); omitted fields keep their value. `""` clears `target_folder`, `label`, `description` and `expires_at`;
 `0` lifts `max_files` / `max_file_size`. `file_metadata` replaces the stored
 document and goes through the same validation and private default as on
 create. Edits apply to later uploads only: each file stores a copy of the
 link's `file_metadata` when it is committed, so files already uploaded keep
-theirs. `store.UpdateUploadRequest` never writes `status`, `revoked_at` or
+theirs, and they stay in the collection and folder they were uploaded to. After
+a move, `files_uploaded` keeps counting toward `max_files`, and the overwrite
+rule still holds: `nodes.upload_request_id` is per file, so in the new
+collection the link can only replace files it uploaded there.
+`store.UpdateUploadRequest` never writes `status`, `revoked_at` or
 `files_uploaded`, so an edit cannot reopen a link that a concurrent single-use
 upload closed, or one that was revoked.
 
@@ -287,7 +291,7 @@ artifactctl upload-request create <collection>
 
 artifactctl upload-request list
 artifactctl upload-request show <request-id>      # `get` kept as an alias
-artifactctl upload-request update <request-id>    # create flags except <collection>, + --no-expiry
+artifactctl upload-request update <request-id>    # create flags + --collection, --no-expiry
 artifactctl upload-request close <request-id>     # stops new uploads; files kept
 artifactctl upload-request revoke <request-id>    # permanent; escalates a closed link
 artifactctl upload-request submissions <request-id>
@@ -316,7 +320,7 @@ artifactctl upload-request submissions <request-id>
 |---------|----------|
 | Upload Requests list | Table: label, collection/folder, status, files uploaded, expires, actions |
 | Per-request actions | Copy link, Edit, View submissions, Close, Revoke |
-| Edit page (`/upload-requests/{id}`) | Same settings as the create form, prefilled; collection fixed |
+| Edit page (`/upload-requests/{id}`) | Same settings as the create form (incl. collection), prefilled |
 | Create form | All fields from API create body; shows resulting URL on save |
 | Submissions view | List of submission rows with file count, date, client IP |
 

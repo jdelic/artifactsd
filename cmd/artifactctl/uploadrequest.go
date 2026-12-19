@@ -138,6 +138,7 @@ const (
 
 func (a *app) newUploadRequestUpdateCmd() *cobra.Command {
 	var (
+		collection           string
 		targetFolder         string
 		label                string
 		description          string
@@ -159,15 +160,15 @@ func (a *app) newUploadRequestUpdateCmd() *cobra.Command {
 		Use:   "update <request-id>",
 		Short: "Change the settings of an upload request link",
 		Long: `Change the settings of an upload request link. Only the flags you pass
-change; everything else keeps its value. The collection cannot change.
+change; everything else keeps its value.
 
 Pass an empty value to clear a text setting (--label ""), 0 to lift a limit
 (--max-files 0, --max-file-size 0) and --no-expiry to remove the expiry.
 Boolean settings take an explicit value to turn them off
 (--single-use=false).
 
-The new settings apply to uploads from now on. Files already uploaded keep the
-folder and metadata they were uploaded with.`,
+The new settings apply to uploads from now on. Files already uploaded stay in
+their collection and folder and keep the metadata they were uploaded with.`,
 		Args: exactArgs(1, "<request-id>"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cli, err := a.client()
@@ -176,6 +177,9 @@ folder and metadata they were uploaded with.`,
 			}
 			f := cmd.Flags()
 			var req apiclient.PatchUploadRequestRequest
+			if f.Changed("collection") {
+				req.Collection = &collection
+			}
 			if f.Changed("target-folder") {
 				req.TargetFolder = &targetFolder
 			}
@@ -251,6 +255,7 @@ folder and metadata they were uploaded with.`,
 		},
 	}
 	f := cmd.Flags()
+	f.StringVar(&collection, "collection", "", "move the link to another collection (new uploads only; existing files stay)")
 	f.StringVar(&targetFolder, "target-folder", "", "destination folder path inside the collection (\"\" = collection root)")
 	f.StringVar(&label, "label", "", labelFlagHelp)
 	f.StringVar(&description, "description", "", descriptionFlagHelp)

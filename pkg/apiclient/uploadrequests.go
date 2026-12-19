@@ -58,6 +58,7 @@ type CreateUploadRequestRequest struct {
 // keeps its value; "" clears TargetFolder, Label, Description and ExpiresAt;
 // 0 lifts MaxFiles and MaxFileSize; FileMetadata replaces the stored document.
 type PatchUploadRequestRequest struct {
+	Collection           *string         `json:"collection,omitempty"`
 	TargetFolder         *string         `json:"target_folder,omitempty"`
 	Label                *string         `json:"label,omitempty"`
 	Description          *string         `json:"description,omitempty"`
