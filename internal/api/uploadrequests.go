@@ -97,12 +97,23 @@ type createUploadRequestBody struct {
 	ExpiresAt      *string `json:"expires_at,omitempty"`
 }
 
-// patchUploadRequestBody holds mutable fields for PATCH.
+// patchUploadRequestBody holds the settings PATCH may change; an omitted field
+// keeps its value. "" clears label, description and expires_at; 0 lifts
+// max_files and max_file_size; file_metadata replaces the stored document. The
+// collection cannot change. Files already uploaded keep their metadata.
 type patchUploadRequestBody struct {
-	Label       *string `json:"label,omitempty"`
-	Description *string `json:"description,omitempty"`
-	Status      *string `json:"status,omitempty"`
-	ExpiresAt   *string `json:"expires_at,omitempty"`
+	TargetFolder         *string         `json:"target_folder,omitempty"`
+	Label                *string         `json:"label,omitempty"`
+	Description          *string         `json:"description,omitempty"`
+	FileMetadata         json.RawMessage `json:"file_metadata,omitempty"`
+	AllowUploaderAccess  *bool           `json:"allow_uploader_access,omitempty"`
+	SingleUse            *bool           `json:"single_use,omitempty"`
+	UseSubmissionFolders *bool           `json:"use_submission_folders,omitempty"`
+	AllowOverwrite       *bool           `json:"allow_overwrite,omitempty"`
+	MaxFiles             *int64          `json:"max_files,omitempty"`
+	MaxFileSize          *int64          `json:"max_file_size,omitempty"`
+	Status               *string         `json:"status,omitempty"`
+	ExpiresAt            *string         `json:"expires_at,omitempty"`
 }
 
 // createUploadRequest mints a new upload request link (design/15 §5).
@@ -235,7 +246,9 @@ func (h *Handler) getUploadRequest(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, h.toUploadRequestView(c.Name, ur))
 }
 
-// patchUploadRequest updates mutable fields of an upload request (design/15 §5).
+// patchUploadRequest changes the settings of an upload request (design/15 §5).
+// The new settings apply to uploads from now on; files already uploaded keep
+// the metadata they were stored with.
 func (h *Handler) patchUploadRequest(w http.ResponseWriter, r *http.Request) {
 	ur, c, ok := h.lookupUploadRequest(w, r)
 	if !ok {
@@ -246,29 +259,100 @@ func (h *Handler) patchUploadRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if req.TargetFolder != nil {
+		ur.TargetFolder = ""
+		if strings.TrimSpace(*req.TargetFolder) != "" {
+			if ur.TargetFolder, ok = h.cleanPathStr(w, *req.TargetFolder); !ok {
+				return
+			}
+		}
+	}
 	if req.Label != nil {
-		ur.Label = req.Label
+		ur.Label = emptyToNil(*req.Label)
 	}
 	if req.Description != nil {
-		ur.Description = req.Description
+		ur.Description = emptyToNil(*req.Description)
 	}
-	if req.Status != nil {
-		switch *req.Status {
-		case store.UploadRequestClosed:
-			ur.Status = store.UploadRequestClosed
-		default:
-			writeError(w, http.StatusBadRequest, CodeBadRequest, "status may only be set to 'closed' via PATCH; use DELETE to revoke")
+	if req.AllowUploaderAccess != nil {
+		ur.AllowUploaderAccess = *req.AllowUploaderAccess
+	}
+	if req.SingleUse != nil {
+		ur.SingleUse = *req.SingleUse
+	}
+	if req.UseSubmissionFolders != nil {
+		ur.UseSubmissionFolders = *req.UseSubmissionFolders
+	}
+	if req.AllowOverwrite != nil {
+		ur.AllowOverwrite = *req.AllowOverwrite
+	}
+	if req.MaxFiles != nil {
+		switch {
+		case *req.MaxFiles < 0:
+			writeError(w, http.StatusBadRequest, CodeBadRequest, "max_files must not be negative (0 = unlimited)")
 			return
+		case *req.MaxFiles == 0:
+			ur.MaxFiles = nil
+		default:
+			ur.MaxFiles = req.MaxFiles
+		}
+	}
+	if req.MaxFileSize != nil {
+		switch {
+		case *req.MaxFileSize < 0:
+			writeError(w, http.StatusBadRequest, CodeBadRequest, "max_file_size must not be negative (0 = server limit)")
+			return
+		case *req.MaxFileSize > h.cfg.Limits.MaxUploadSize:
+			writeError(w, http.StatusBadRequest, CodeBadRequest, "max_file_size exceeds server limit")
+			return
+		case *req.MaxFileSize == 0:
+			ur.MaxFileSize = nil
+		default:
+			ur.MaxFileSize = req.MaxFileSize
 		}
 	}
 	if req.ExpiresAt != nil {
-		t, err := time.Parse(time.RFC3339, *req.ExpiresAt)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, CodeBadRequest, "expires_at must be RFC3339")
+		if *req.ExpiresAt == "" {
+			ur.ExpiresAt = nil
+		} else {
+			t, err := time.Parse(time.RFC3339, *req.ExpiresAt)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, CodeBadRequest, "expires_at must be RFC3339")
+				return
+			}
+			if !t.After(time.Now()) {
+				writeError(w, http.StatusBadRequest, CodeBadRequest, "expires_at must be in the future; set status to closed to stop uploads now")
+				return
+			}
+			ur.ExpiresAt = &t
+		}
+	}
+	closeLink := false
+	if req.Status != nil {
+		if *req.Status != store.UploadRequestClosed {
+			writeError(w, http.StatusBadRequest, CodeBadRequest, "status may only be set to 'closed' via PATCH; use DELETE to revoke")
 			return
 		}
-		ur.ExpiresAt = &t
+		closeLink = true
 	}
+
+	fileMeta := ur.FileMetadata
+	if len(req.FileMetadata) > 0 {
+		if fileMeta, ok = h.prepareMetadata(w, r, req.FileMetadata); !ok {
+			return
+		}
+	}
+	// Uploaded files default to private, and uploader access needs public or
+	// unlisted files (artifactsd-m9e.24), whichever of the two changed.
+	fileMeta, err := uploadrequest.PrepareFileMetadata(fileMeta, ur.AllowUploaderAccess)
+	if errors.Is(err, uploadrequest.ErrUploaderAccessNeedsVisibility) {
+		writeError(w, http.StatusBadRequest, CodeBadRequest, err.Error())
+		return
+	}
+	if err != nil {
+		h.internalServerError(w, "prepare file metadata", err)
+		return
+	}
+	ur.FileMetadata = fileMeta
 
 	if err := h.store.UpdateUploadRequest(r.Context(), ur); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
@@ -278,12 +362,34 @@ func (h *Handler) patchUploadRequest(w http.ResponseWriter, r *http.Request) {
 		h.internalServerError(w, "update upload request", err)
 		return
 	}
+	// Closing only moves an active link; a link that is already closed,
+	// revoked or expired stays as it is.
+	if closeLink {
+		err := h.store.CloseUploadRequest(r.Context(), ur.RequestID, store.UploadRequestClosed, time.Now().UTC())
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			h.internalServerError(w, "close upload request", err)
+			return
+		}
+	}
+	_ = h.audit.Record(r.Context(), &audit.Entry{
+		Action: audit.ActionUploadRequestUpdate,
+		Actor:  actor(r),
+		Target: c.Name + " " + ur.RequestID,
+	})
 	reloaded, err := h.store.GetUploadRequest(r.Context(), ur.RequestID)
 	if err != nil {
 		h.internalServerError(w, "reload upload request", err)
 		return
 	}
 	writeJSON(w, http.StatusOK, h.toUploadRequestView(c.Name, reloaded))
+}
+
+// emptyToNil maps "" to nil, the stored form of an unset optional text.
+func emptyToNil(s string) *string {
+	if s = strings.TrimSpace(s); s == "" {
+		return nil
+	}
+	return &s
 }
 
 // deleteUploadRequest revokes an upload request (design/15 §5).

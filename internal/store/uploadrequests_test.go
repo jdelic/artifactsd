@@ -355,3 +355,69 @@ func TestCommitUploadRequestFiles_RejectsExpiredLink(t *testing.T) {
 		t.Errorf("%d submissions recorded for a rejected commit", len(subs))
 	}
 }
+
+// TestUpdateUploadRequest_AllSettings: an edit saves every setting but never
+// the status or upload counter, so it cannot reopen a link that was closed
+// (e.g. by a concurrent single-use upload) or revoked meanwhile.
+func TestUpdateUploadRequest_AllSettings(t *testing.T) {
+	s, ctx := newStore(t)
+	c := mustCollection(t, s, ctx, "inbox")
+	ur := &UploadRequest{RequestID: "urq_editall12345678", CollectionID: c.ID, FileMetadata: []byte(`{}`)}
+	if err := s.CreateUploadRequest(ctx, ur); err != nil {
+		t.Fatalf("CreateUploadRequest: %v", err)
+	}
+	stale := *ur // an editor's copy, loaded while the link was still active
+
+	if err := s.CloseUploadRequest(ctx, ur.RequestID, UploadRequestClosed, fixedNow); err != nil {
+		t.Fatalf("CloseUploadRequest: %v", err)
+	}
+
+	label, desc := "Q2", "PDF please"
+	maxFiles, maxSize := int64(5), int64(1024)
+	exp := fixedNow.Add(24 * time.Hour)
+	stale.TargetFolder = "q2"
+	stale.Label, stale.Description = &label, &desc
+	stale.FileMetadata = []byte(`{"access":{"visibility":"unlisted"}}`)
+	stale.AllowUploaderAccess, stale.SingleUse, stale.UseSubmissionFolders, stale.AllowOverwrite = true, true, true, true
+	stale.MaxFiles, stale.MaxFileSize, stale.ExpiresAt = &maxFiles, &maxSize, &exp
+	if err := s.UpdateUploadRequest(ctx, &stale); err != nil {
+		t.Fatalf("UpdateUploadRequest: %v", err)
+	}
+
+	got, err := s.GetUploadRequest(ctx, ur.RequestID)
+	if err != nil {
+		t.Fatalf("GetUploadRequest: %v", err)
+	}
+	if got.Status != UploadRequestClosed {
+		t.Errorf("status = %q, want %q (an edit must not reopen the link)", got.Status, UploadRequestClosed)
+	}
+	if got.TargetFolder != "q2" || got.Label == nil || *got.Label != label || got.Description == nil || *got.Description != desc {
+		t.Errorf("folder/label/description = %q/%v/%v", got.TargetFolder, got.Label, got.Description)
+	}
+	if string(got.FileMetadata) != `{"access":{"visibility":"unlisted"}}` {
+		t.Errorf("file_metadata = %s", got.FileMetadata)
+	}
+	if !got.AllowUploaderAccess || !got.SingleUse || !got.UseSubmissionFolders || !got.AllowOverwrite {
+		t.Errorf("toggles not saved: %+v", got)
+	}
+	if got.MaxFiles == nil || *got.MaxFiles != 5 || got.MaxFileSize == nil || *got.MaxFileSize != 1024 {
+		t.Errorf("limits = %v/%v", got.MaxFiles, got.MaxFileSize)
+	}
+	if got.ExpiresAt == nil || !got.ExpiresAt.Equal(exp) {
+		t.Errorf("expires_at = %v, want %v", got.ExpiresAt, exp)
+	}
+
+	// Clearing optional settings stores NULL again.
+	got.Label, got.Description, got.MaxFiles, got.MaxFileSize, got.ExpiresAt = nil, nil, nil, nil, nil
+	if err := s.UpdateUploadRequest(ctx, got); err != nil {
+		t.Fatalf("UpdateUploadRequest (clear): %v", err)
+	}
+	cleared, _ := s.GetUploadRequest(ctx, ur.RequestID)
+	if cleared.Label != nil || cleared.Description != nil || cleared.MaxFiles != nil || cleared.MaxFileSize != nil || cleared.ExpiresAt != nil {
+		t.Errorf("cleared settings still set: %+v", cleared)
+	}
+
+	if err := s.UpdateUploadRequest(ctx, &UploadRequest{RequestID: "urq_doesnotexist"}); !errors.Is(err, ErrNotFound) {
+		t.Errorf("update missing: want ErrNotFound, got %v", err)
+	}
+}

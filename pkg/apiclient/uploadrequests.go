@@ -54,12 +54,22 @@ type CreateUploadRequestRequest struct {
 	ExpiresAt            *string         `json:"expires_at,omitempty"`
 }
 
-// PatchUploadRequestRequest is the body for PatchUploadRequest.
+// PatchUploadRequestRequest is the body for PatchUploadRequest. A nil field
+// keeps its value; "" clears TargetFolder, Label, Description and ExpiresAt;
+// 0 lifts MaxFiles and MaxFileSize; FileMetadata replaces the stored document.
 type PatchUploadRequestRequest struct {
-	Label       *string `json:"label,omitempty"`
-	Description *string `json:"description,omitempty"`
-	Status      *string `json:"status,omitempty"`
-	ExpiresAt   *string `json:"expires_at,omitempty"`
+	TargetFolder         *string         `json:"target_folder,omitempty"`
+	Label                *string         `json:"label,omitempty"`
+	Description          *string         `json:"description,omitempty"`
+	FileMetadata         json.RawMessage `json:"file_metadata,omitempty"`
+	AllowUploaderAccess  *bool           `json:"allow_uploader_access,omitempty"`
+	SingleUse            *bool           `json:"single_use,omitempty"`
+	UseSubmissionFolders *bool           `json:"use_submission_folders,omitempty"`
+	AllowOverwrite       *bool           `json:"allow_overwrite,omitempty"`
+	MaxFiles             *int64          `json:"max_files,omitempty"`
+	MaxFileSize          *int64          `json:"max_file_size,omitempty"`
+	Status               *string         `json:"status,omitempty"`
+	ExpiresAt            *string         `json:"expires_at,omitempty"`
 }
 
 // CreateUploadRequest creates a new upload request link (design/15 §5).
@@ -90,7 +100,7 @@ func (c *Client) GetUploadRequest(ctx context.Context, requestID string) (*Uploa
 }
 
 // PatchUploadRequest updates mutable fields of an upload request (design/15 §5).
-func (c *Client) PatchUploadRequest(ctx context.Context, requestID string, req PatchUploadRequestRequest) (*UploadRequest, error) {
+func (c *Client) PatchUploadRequest(ctx context.Context, requestID string, req *PatchUploadRequestRequest) (*UploadRequest, error) {
 	var out UploadRequest
 	if err := c.sendJSON(ctx, http.MethodPatch, "/api/v1/upload-requests/"+url.PathEscape(requestID), req, &out); err != nil {
 		return nil, err

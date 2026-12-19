@@ -42,6 +42,8 @@ func (h *Handler) Routes() http.Handler {
 	// Upload request links (design/15).
 	mux.Handle("GET /upload-requests", http.HandlerFunc(h.allUploadRequests))
 	mux.Handle("POST /upload-requests", http.HandlerFunc(h.createUploadRequest))
+	mux.Handle("GET /upload-requests/{request_id}", http.HandlerFunc(h.editUploadRequest))
+	mux.Handle("POST /upload-requests/{request_id}", http.HandlerFunc(h.saveUploadRequest))
 	mux.Handle("POST /upload-requests/{request_id}/revoke", http.HandlerFunc(h.revokeUploadRequest))
 
 	mux.Handle("GET /tokens", http.HandlerFunc(h.tokensList))

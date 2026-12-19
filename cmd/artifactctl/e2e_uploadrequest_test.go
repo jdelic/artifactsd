@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -64,5 +65,56 @@ func TestE2E_UploadRequestLifecycle(t *testing.T) {
 	}
 	if ur.Status != "revoked" {
 		t.Errorf("status = %q, want revoked", ur.Status)
+	}
+}
+
+// TestE2E_UploadRequestUpdate: update changes only the flags passed, clears
+// with "" / 0 / --no-expiry, and merges metadata flags into the existing
+// file_metadata.
+func TestE2E_UploadRequestUpdate(t *testing.T) {
+	e := newE2E(t)
+	if code, _, errOut := e.run("collection", "create", "inbox"); code != exitOK {
+		t.Fatalf("create collection: code=%d err=%s", code, errOut)
+	}
+	code, out, errOut := e.run("--output", "json", "upload-request", "create", "inbox",
+		"--label", "Old", "--max-files", "5", "--no-index", "--expires-in", "7d", "--single-use")
+	if code != exitOK {
+		t.Fatalf("create: code=%d err=%s", code, errOut)
+	}
+	var ur apiclient.UploadRequest
+	if err := json.Unmarshal([]byte(out), &ur); err != nil {
+		t.Fatalf("create json: %v (%s)", err, out)
+	}
+
+	code, out, errOut = e.run("--output", "json", "upload-request", "update", ur.RequestID,
+		"--description", "PDF please", "--unlisted", "--allow-uploader-access",
+		"--max-files", "0", "--no-expiry", "--single-use=false", "--target-folder", "drop")
+	if code != exitOK {
+		t.Fatalf("update: code=%d err=%s", code, errOut)
+	}
+	var got apiclient.UploadRequest
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("update json: %v (%s)", err, out)
+	}
+	if got.Label == nil || *got.Label != "Old" {
+		t.Errorf("label = %v, want unchanged", got.Label)
+	}
+	if got.Description == nil || *got.Description != "PDF please" || got.TargetFolder != "drop" {
+		t.Errorf("description/folder = %v/%q", got.Description, got.TargetFolder)
+	}
+	if got.MaxFiles != nil || got.ExpiresAt != nil || got.SingleUse || !got.AllowUploaderAccess {
+		t.Errorf("max_files/expires/single_use/uploader_access = %v/%v/%v/%v",
+			got.MaxFiles, got.ExpiresAt, got.SingleUse, got.AllowUploaderAccess)
+	}
+	var compact bytes.Buffer
+	if err := json.Compact(&compact, got.FileMetadata); err != nil {
+		t.Fatalf("file_metadata: %v", err)
+	}
+	if meta := compact.String(); !strings.Contains(meta, `"unlisted"`) || !strings.Contains(meta, `"indexable":false`) {
+		t.Errorf("file_metadata = %s, want unlisted with indexable false kept", got.FileMetadata)
+	}
+
+	if code, _, _ := e.run("upload-request", "update", ur.RequestID, "--no-expiry", "--expires-in", "1d"); code == exitOK {
+		t.Error("--no-expiry with --expires-in: want a usage error")
 	}
 }

@@ -241,8 +241,8 @@ admin-scoped:
 POST   /api/v1/upload-requests                          create                admin
 GET    /api/v1/upload-requests                          list                  admin
 GET    /api/v1/upload-requests/{id}                     get one               admin
-PATCH  /api/v1/upload-requests/{id}                     update label/expiry/  admin
-                                                        status (e.g. closed)
+PATCH  /api/v1/upload-requests/{id}                     change settings, or   admin
+                                                        close (status=closed)
 DELETE /api/v1/upload-requests/{id}                     revoke                admin
 GET    /api/v1/upload-requests/{id}/submissions         list submissions      admin
 ```
@@ -274,6 +274,26 @@ prefer `use_submission_folders` for links shared with several people. **Closing*
 (`PATCH {"status":"closed"}`) stops new uploads and keeps the files;
 **revoking** (`DELETE`) is the permanent form and also escalates an
 already-closed link. Neither deletes uploaded files.
+
+`label` is the heading and browser-tab title of the upload page that uploaders
+see (default "Upload files"); it also names the link in lists. `description`
+is shown below it. Neither changes the uploaded files.
+
+**Editing** (`PATCH`) takes any create field except `collection`; omitted fields
+keep their value. `""` clears `target_folder` (collection root), `label`,
+`description` and `expires_at`; `0` lifts `max_files` and `max_file_size`.
+`file_metadata` replaces the stored document (send the whole document; files
+again default to private), and the same validation as on create applies, e.g.
+`allow_uploader_access` still needs public or unlisted files. `expires_at` must
+be in the future. The changes apply to uploads from then on: **files already
+uploaded keep the folder and metadata they were uploaded with.** `PATCH
+{"status":"closed"}` only closes an active link; a closed, revoked or expired
+link keeps its status.
+
+```json
+{ "description": "Now also accepting ZIP files.", "max_files": 0,
+  "expires_at": "2026-09-01T00:00:00Z" }
+```
 
 Public routes (no auth — possession of the URL is the capability):
 

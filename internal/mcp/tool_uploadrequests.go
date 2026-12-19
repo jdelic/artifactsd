@@ -17,8 +17,8 @@ import (
 type CreateUploadRequestIn struct {
 	Collection           string         `json:"collection" jsonschema:"Collection name"`
 	TargetFolder         string         `json:"target_folder,omitempty" jsonschema:"Destination folder path inside the collection; collection root if omitted"`
-	Label                string         `json:"label,omitempty" jsonschema:"Human-readable label shown on the upload form"`
-	Description          string         `json:"description,omitempty" jsonschema:"Longer description shown below the label"`
+	Label                string         `json:"label,omitempty" jsonschema:"Heading and browser-tab title of the upload page that uploaders see (default: Upload files); also names the link in lists"`
+	Description          string         `json:"description,omitempty" jsonschema:"Text shown below the label on the upload page, e.g. what to upload and in which format"`
 	SingleUse            bool           `json:"single_use,omitempty" jsonschema:"Auto-close the link after the first successful submission"`
 	UseSubmissionFolders bool           `json:"use_submission_folders,omitempty" jsonschema:"Store each submission in its own sub-folder named by submission_id"`
 	AllowUploaderAccess  bool           `json:"allow_uploader_access,omitempty" jsonschema:"Return file URLs to the uploader; requires file_metadata.access.visibility public or unlisted"`

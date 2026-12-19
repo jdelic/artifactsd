@@ -3,6 +3,7 @@ package admin
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"github.com/jdelic/artifactsd/internal/audit"
 	"github.com/jdelic/artifactsd/internal/auth"
 	"github.com/jdelic/artifactsd/internal/durations"
+	"github.com/jdelic/artifactsd/internal/paths"
 	"github.com/jdelic/artifactsd/internal/session"
 	"github.com/jdelic/artifactsd/internal/store"
 	"github.com/jdelic/artifactsd/internal/units"
@@ -38,6 +40,8 @@ type uploadRequestsPanelData struct {
 	Requests    []uploadRequestRow
 	NewURL      string
 	Error       string
+	// Form holds the create form's initial settings (all empty, files private).
+	Form uploadRequestEditData
 }
 
 var uploadRequestsFKeys = []fkey{{"Alt-C", "Create"}, {"Alt-U", "Upload Requests"}, {"Alt-L", "Logout"}}
@@ -71,106 +75,18 @@ func (h *Handler) createUploadRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	targetFolder := strings.TrimSpace(r.FormValue("target_folder"))
-	label := strings.TrimSpace(r.FormValue("label"))
-	description := strings.TrimSpace(r.FormValue("description"))
-
 	ur := &store.UploadRequest{
 		RequestID:    requestID,
 		CollectionID: c.ID,
-		TargetFolder: targetFolder,
 		FileMetadata: []byte(`{}`),
 	}
-	if label != "" {
-		ur.Label = &label
-	}
-	if description != "" {
-		ur.Description = &description
-	}
-
-	// The absolute/relative expiry pair mirrors the CLI's --expires /
-	// --expires-in convention (design/10 §2).
-	expiresAt := strings.TrimSpace(r.FormValue("expires_at"))
-	expiresIn := strings.TrimSpace(r.FormValue("expires_in"))
-	switch {
-	case expiresAt != "" && expiresIn != "":
-		h.renderUploadRequestsPanel(w, r, "", "set either an absolute expiry or a duration, not both")
+	if msg, err := h.applyUploadRequestForm(r, ur); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
-	case expiresAt != "":
-		t, err := time.Parse(time.RFC3339, expiresAt)
-		if err != nil {
-			h.renderUploadRequestsPanel(w, r, "", "invalid expires_at (want RFC3339): "+expiresAt)
-			return
-		}
-		ur.ExpiresAt = &t
-	case expiresIn != "":
-		d, err := durations.Parse(expiresIn)
-		if err != nil {
-			h.renderUploadRequestsPanel(w, r, "", "invalid expires_in (want a duration like 7d): "+expiresIn)
-			return
-		}
-		t := time.Now().UTC().Add(d)
-		ur.ExpiresAt = &t
-	}
-
-	if r.FormValue("single_use") == "on" {
-		ur.SingleUse = true
-	}
-	if r.FormValue("use_submission_folders") == "on" {
-		ur.UseSubmissionFolders = true
-	}
-	if r.FormValue("allow_uploader_access") == "on" {
-		ur.AllowUploaderAccess = true
-	}
-	if r.FormValue("allow_overwrite") == "on" {
-		ur.AllowOverwrite = true
-	}
-	if v := strings.TrimSpace(r.FormValue("max_files")); v != "" {
-		n, err := strconv.ParseInt(v, 10, 64)
-		if err != nil || n < 1 {
-			h.renderUploadRequestsPanel(w, r, "", "invalid max files: "+v)
-			return
-		}
-		ur.MaxFiles = &n
-	}
-	if v := strings.TrimSpace(r.FormValue("max_file_size")); v != "" {
-		sz, err := units.ParseByteSize(v)
-		if err != nil {
-			h.renderUploadRequestsPanel(w, r, "", "invalid max file size: "+err.Error())
-			return
-		}
-		if sz > h.cfg.Limits.MaxUploadSize {
-			h.renderUploadRequestsPanel(w, r, "", "max file size exceeds the server upload limit")
-			return
-		}
-		ur.MaxFileSize = &sz
-	}
-	if vis := r.FormValue("file_visibility"); vis != "" {
-		switch vis {
-		case "public", "unlisted", "protected", "private":
-			meta, err := json.Marshal(map[string]any{"access": map[string]any{"visibility": vis}})
-			if err != nil {
-				http.Error(w, "encoding file metadata: "+err.Error(), http.StatusInternalServerError)
-				return
-			}
-			ur.FileMetadata = meta
-		default:
-			h.renderUploadRequestsPanel(w, r, "", "invalid file visibility: "+vis)
-			return
-		}
-	}
-
-	// Uploaded files default to private (artifactsd-m9e.24).
-	fileMeta, err := uploadrequest.PrepareFileMetadata(ur.FileMetadata, ur.AllowUploaderAccess)
-	if errors.Is(err, uploadrequest.ErrUploaderAccessNeedsVisibility) {
-		h.renderUploadRequestsPanel(w, r, "", "showing file URLs to uploaders requires public or unlisted visibility")
+	} else if msg != "" {
+		h.renderUploadRequestsPanel(w, r, "", msg)
 		return
 	}
-	if err != nil {
-		http.Error(w, "preparing file metadata: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-	ur.FileMetadata = fileMeta
 
 	if err := h.store.CreateUploadRequest(ctx, ur); err != nil {
 		h.renderUploadRequestsPanel(w, r, "", "creating upload request: "+err.Error())
@@ -185,6 +101,284 @@ func (h *Handler) createUploadRequest(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	h.renderUploadRequestsPanel(w, r, h.uploadRequestURL(requestID), "")
+}
+
+// applyUploadRequestForm copies the create/edit form's settings onto ur. The
+// form always carries every setting, so an empty field clears it and an
+// unchecked box turns it off. The file visibility is set inside ur's existing
+// file_metadata, so other metadata (e.g. crawl settings from the API or CLI)
+// is kept. It returns a message for the user when the input is invalid, or an
+// error for an internal failure.
+func (h *Handler) applyUploadRequestForm(r *http.Request, ur *store.UploadRequest) (string, error) {
+	ur.TargetFolder = ""
+	if v := strings.TrimSpace(r.FormValue("target_folder")); v != "" {
+		p, err := paths.Clean(v)
+		if err != nil {
+			return "invalid target folder: " + err.Error(), nil
+		}
+		ur.TargetFolder = p
+	}
+	ur.Label = optionalText(r.FormValue("label"))
+	ur.Description = optionalText(r.FormValue("description"))
+
+	// The absolute/relative expiry pair mirrors the CLI's --expires /
+	// --expires-in convention (design/10 §2). Both empty: no expiry.
+	expiresAt := strings.TrimSpace(r.FormValue("expires_at"))
+	expiresIn := strings.TrimSpace(r.FormValue("expires_in"))
+	switch {
+	case expiresAt != "" && expiresIn != "":
+		return "set either an absolute expiry or a duration, not both", nil
+	case expiresAt != "":
+		t, err := time.Parse(time.RFC3339, expiresAt)
+		if err != nil {
+			return "invalid expires_at (want RFC3339): " + expiresAt, nil
+		}
+		ur.ExpiresAt = &t
+	case expiresIn != "":
+		d, err := durations.Parse(expiresIn)
+		if err != nil {
+			return "invalid expires_in (want a duration like 7d): " + expiresIn, nil
+		}
+		t := time.Now().UTC().Add(d)
+		ur.ExpiresAt = &t
+	default:
+		ur.ExpiresAt = nil
+	}
+
+	ur.SingleUse = r.FormValue("single_use") == "on"
+	ur.UseSubmissionFolders = r.FormValue("use_submission_folders") == "on"
+	ur.AllowUploaderAccess = r.FormValue("allow_uploader_access") == "on"
+	ur.AllowOverwrite = r.FormValue("allow_overwrite") == "on"
+
+	ur.MaxFiles = nil
+	if v := strings.TrimSpace(r.FormValue("max_files")); v != "" {
+		n, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || n < 1 {
+			return "invalid max files: " + v, nil
+		}
+		ur.MaxFiles = &n
+	}
+	ur.MaxFileSize = nil
+	if v := strings.TrimSpace(r.FormValue("max_file_size")); v != "" {
+		sz, err := units.ParseByteSize(v)
+		if err != nil {
+			return "invalid max file size: " + err.Error(), nil
+		}
+		if sz > h.cfg.Limits.MaxUploadSize {
+			return "max file size exceeds the server upload limit", nil
+		}
+		ur.MaxFileSize = &sz
+	}
+
+	fileMeta := ur.FileMetadata
+	if vis := r.FormValue("file_visibility"); vis != "" {
+		switch vis {
+		case "public", "unlisted", "protected", "private":
+			var err error
+			if fileMeta, err = withVisibility(fileMeta, vis); err != nil {
+				return "", fmt.Errorf("encoding file metadata: %w", err)
+			}
+		default:
+			return "invalid file visibility: " + vis, nil
+		}
+	}
+	// Uploaded files default to private (artifactsd-m9e.24).
+	fileMeta, err := uploadrequest.PrepareFileMetadata(fileMeta, ur.AllowUploaderAccess)
+	if errors.Is(err, uploadrequest.ErrUploaderAccessNeedsVisibility) {
+		return "showing file URLs to uploaders requires public or unlisted visibility", nil
+	}
+	if err != nil {
+		return "", fmt.Errorf("preparing file metadata: %w", err)
+	}
+	ur.FileMetadata = fileMeta
+	return "", nil
+}
+
+// withVisibility returns the metadata document raw with access.visibility set
+// to vis, keeping every other key.
+func withVisibility(raw json.RawMessage, vis string) (json.RawMessage, error) {
+	doc := map[string]any{}
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &doc); err != nil {
+			return nil, err
+		}
+	}
+	access, _ := doc["access"].(map[string]any)
+	if access == nil {
+		access = map[string]any{}
+	}
+	access["visibility"] = vis
+	doc["access"] = access
+	return json.Marshal(doc)
+}
+
+// optionalText maps a form value to the stored form of optional text: nil
+// when blank.
+func optionalText(v string) *string {
+	if v = strings.TrimSpace(v); v == "" {
+		return nil
+	}
+	return &v
+}
+
+// uploadRequestEditData backs the "uploadrequest_edit" page and its panel.
+type uploadRequestEditData struct {
+	AdminPath            string
+	RequestID            string
+	URL                  string
+	Collection           string
+	Status               string
+	FilesUploaded        int64
+	TargetFolder         string
+	Label                string
+	Description          string
+	ExpiresAt            string
+	MaxFiles             string
+	MaxFileSize          string
+	FileVisibility       string
+	SingleUse            bool
+	UseSubmissionFolders bool
+	AllowUploaderAccess  bool
+	AllowOverwrite       bool
+	Saved                bool
+	Error                string
+}
+
+var uploadRequestEditFKeys = []fkey{{"Alt-S", "Save"}, {"Alt-U", "Upload Requests"}, {"Alt-L", "Logout"}}
+
+// editUploadRequest renders the edit page of one upload request link.
+func (h *Handler) editUploadRequest(w http.ResponseWriter, r *http.Request) {
+	ur, ok := h.lookupUploadRequest(w, r)
+	if !ok {
+		return
+	}
+	data, err := h.uploadRequestEditData(r, ur)
+	if err != nil {
+		http.Error(w, "loading upload request: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	title := "Upload request " + ur.RequestID
+	if ur.Label != nil {
+		title = "Upload request: " + *ur.Label
+	}
+	h.render(w, r, "uploadrequest_edit", uploadRequestEditFKeys, "READY", title, data)
+}
+
+// saveUploadRequest saves the edit form. The new settings apply to uploads
+// from now on; files already uploaded keep the metadata they were stored with.
+func (h *Handler) saveUploadRequest(w http.ResponseWriter, r *http.Request) {
+	ur, ok := h.lookupUploadRequest(w, r)
+	if !ok {
+		return
+	}
+	ctx := r.Context()
+	edited := *ur
+	msg, err := h.applyUploadRequestForm(r, &edited)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if msg == "" {
+		if err := h.store.UpdateUploadRequest(ctx, &edited); err != nil {
+			msg = "saving upload request: " + err.Error()
+		}
+	}
+	// On error, show the stored settings again; on success, the saved ones.
+	shown := ur
+	if msg == "" {
+		if shown, err = h.store.GetUploadRequest(ctx, ur.RequestID); err != nil {
+			http.Error(w, "reloading upload request: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if h.audit != nil {
+			_ = h.audit.Record(ctx, &audit.Entry{
+				Action: audit.ActionUploadRequestUpdate,
+				Actor:  actorOf(session.FromContext(ctx)),
+				Target: ur.RequestID,
+			})
+		}
+	}
+	data, err := h.uploadRequestEditData(r, shown)
+	if err != nil {
+		http.Error(w, "loading upload request: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	data.Saved = msg == ""
+	data.Error = msg
+	h.renderPartial(w, "uploadrequest_edit_panel", data)
+}
+
+// lookupUploadRequest loads {request_id}, answering 404 when it does not exist.
+func (h *Handler) lookupUploadRequest(w http.ResponseWriter, r *http.Request) (*store.UploadRequest, bool) {
+	ur, err := h.store.GetUploadRequest(r.Context(), r.PathValue("request_id"))
+	if errors.Is(err, store.ErrNotFound) {
+		http.Error(w, "upload request does not exist", http.StatusNotFound)
+		return nil, false
+	}
+	if err != nil {
+		http.Error(w, "looking up upload request: "+err.Error(), http.StatusInternalServerError)
+		return nil, false
+	}
+	return ur, true
+}
+
+func (h *Handler) uploadRequestEditData(r *http.Request, ur *store.UploadRequest) (uploadRequestEditData, error) {
+	c, err := h.store.GetCollection(r.Context(), ur.CollectionID)
+	if err != nil {
+		return uploadRequestEditData{}, err
+	}
+	d := uploadRequestEditData{
+		AdminPath:            h.cfg.Admin.Path,
+		RequestID:            ur.RequestID,
+		URL:                  h.uploadRequestURL(ur.RequestID),
+		Collection:           c.Name,
+		Status:               ur.Status,
+		FilesUploaded:        ur.FilesUploaded,
+		TargetFolder:         ur.TargetFolder,
+		SingleUse:            ur.SingleUse,
+		UseSubmissionFolders: ur.UseSubmissionFolders,
+		AllowUploaderAccess:  ur.AllowUploaderAccess,
+		AllowOverwrite:       ur.AllowOverwrite,
+		FileVisibility:       "private",
+	}
+	if ur.Label != nil {
+		d.Label = *ur.Label
+	}
+	if ur.Description != nil {
+		d.Description = *ur.Description
+	}
+	if ur.ExpiresAt != nil {
+		d.ExpiresAt = ur.ExpiresAt.UTC().Format(time.RFC3339)
+	}
+	if ur.MaxFiles != nil {
+		d.MaxFiles = strconv.FormatInt(*ur.MaxFiles, 10)
+	}
+	if ur.MaxFileSize != nil {
+		d.MaxFileSize = exactByteSize(*ur.MaxFileSize)
+	}
+	var fm struct {
+		Access struct {
+			Visibility string `json:"visibility"`
+		} `json:"access"`
+	}
+	if json.Unmarshal(ur.FileMetadata, &fm) == nil && fm.Access.Visibility != "" {
+		d.FileVisibility = fm.Access.Visibility
+	}
+	return d, nil
+}
+
+// exactByteSize formats n with the largest 1024-based unit that divides it
+// exactly, so units.ParseByteSize reads back the same number ("10MB", "1500").
+func exactByteSize(n int64) string {
+	for _, u := range []struct {
+		suffix string
+		size   int64
+	}{{"TB", 1 << 40}, {"GB", 1 << 30}, {"MB", 1 << 20}, {"KB", 1 << 10}} {
+		if n >= u.size && n%u.size == 0 {
+			return strconv.FormatInt(n/u.size, 10) + u.suffix
+		}
+	}
+	return strconv.FormatInt(n, 10)
 }
 
 // revokeUploadRequest revokes an upload request link (design/15 §5).
@@ -274,6 +468,7 @@ func (h *Handler) loadUploadRequestsPanel(r *http.Request, newURL, errMsg string
 		Requests:    rows,
 		NewURL:      newURL,
 		Error:       errMsg,
+		Form:        uploadRequestEditData{FileVisibility: "private"},
 	}, nil
 }
 

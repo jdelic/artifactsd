@@ -138,7 +138,7 @@ func navSection(page string) string {
 		return "files"
 	case "allshares":
 		return "shares"
-	case "uploadrequests":
+	case "uploadrequests", "uploadrequest_edit":
 		return "uploadrequests"
 	default:
 		return page

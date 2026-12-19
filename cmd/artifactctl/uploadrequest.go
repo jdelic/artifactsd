@@ -20,6 +20,7 @@ func (a *app) newUploadRequestCmd() *cobra.Command {
 		a.newUploadRequestCreateCmd(),
 		a.newUploadRequestListCmd(),
 		a.newUploadRequestGetCmd(),
+		a.newUploadRequestUpdateCmd(),
 		a.newUploadRequestCloseCmd(),
 		a.newUploadRequestRevokeCmd(),
 		a.newUploadRequestSubmissionsCmd(),
@@ -110,8 +111,8 @@ or --unlisted.`,
 	}
 	f := cmd.Flags()
 	f.StringVar(&targetFolder, "target-folder", "", "destination folder path inside the collection")
-	f.StringVar(&label, "label", "", "human-readable label for the link")
-	f.StringVar(&description, "description", "", "description shown on the upload form")
+	f.StringVar(&label, "label", "", labelFlagHelp)
+	f.StringVar(&description, "description", "", descriptionFlagHelp)
 	f.BoolVar(&allowUploaderAccess, "allow-uploader-access", false, "show file URLs to uploaders (public/unlisted files only)")
 	f.BoolVar(&singleUse, "single-use", false, "auto-close the link after the first successful submission")
 	f.BoolVar(&useSubmissionFolders, "use-submission-folders", false, "store each submission in a unique subfolder")
@@ -126,6 +127,180 @@ or --unlisted.`,
 	f.BoolVar(&index, "index", false, "mark uploaded files indexable")
 	f.BoolVar(&noIndex, "no-index", false, "mark uploaded files non-indexable")
 	return cmd
+}
+
+// Help texts shared by create and update.
+const (
+	labelFlagHelp = "heading and browser-tab title of the upload page that uploaders see; " +
+		"also names the link in lists (default page heading: \"Upload files\")"
+	descriptionFlagHelp = "text shown below the label on the upload page, e.g. what to upload"
+)
+
+func (a *app) newUploadRequestUpdateCmd() *cobra.Command {
+	var (
+		targetFolder         string
+		label                string
+		description          string
+		allowUploaderAccess  bool
+		singleUse            bool
+		useSubmissionFolders bool
+		allowOverwrite       bool
+		maxFiles             int64
+		maxFileSize          string
+		expiry               expiryFlags
+		noExpiry             bool
+		vis                  visibilityFlags
+		crawlable            bool
+		noCrawlable          bool
+		index                bool
+		noIndex              bool
+	)
+	cmd := &cobra.Command{
+		Use:   "update <request-id>",
+		Short: "Change the settings of an upload request link",
+		Long: `Change the settings of an upload request link. Only the flags you pass
+change; everything else keeps its value. The collection cannot change.
+
+Pass an empty value to clear a text setting (--label ""), 0 to lift a limit
+(--max-files 0, --max-file-size 0) and --no-expiry to remove the expiry.
+Boolean settings take an explicit value to turn them off
+(--single-use=false).
+
+The new settings apply to uploads from now on. Files already uploaded keep the
+folder and metadata they were uploaded with.`,
+		Args: exactArgs(1, "<request-id>"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			cli, err := a.client()
+			if err != nil {
+				return err
+			}
+			f := cmd.Flags()
+			var req apiclient.PatchUploadRequestRequest
+			if f.Changed("target-folder") {
+				req.TargetFolder = &targetFolder
+			}
+			if f.Changed("label") {
+				req.Label = &label
+			}
+			if f.Changed("description") {
+				req.Description = &description
+			}
+			if f.Changed("allow-uploader-access") {
+				req.AllowUploaderAccess = &allowUploaderAccess
+			}
+			if f.Changed("single-use") {
+				req.SingleUse = &singleUse
+			}
+			if f.Changed("use-submission-folders") {
+				req.UseSubmissionFolders = &useSubmissionFolders
+			}
+			if f.Changed("allow-overwrite") {
+				req.AllowOverwrite = &allowOverwrite
+			}
+			if f.Changed("max-files") {
+				req.MaxFiles = &maxFiles
+			}
+			if f.Changed("max-file-size") {
+				var sz int64
+				if maxFileSize != "0" {
+					if sz, err = units.ParseByteSize(maxFileSize); err != nil {
+						return usagef("invalid --max-file-size %q: %v", maxFileSize, err)
+					}
+				}
+				req.MaxFileSize = &sz
+			}
+			expiresAt, err := expiry.expiresAt()
+			if err != nil {
+				return err
+			}
+			switch {
+			case noExpiry && expiresAt != "":
+				return usagef("--no-expiry cannot be combined with --expires or --expires-in")
+			case noExpiry:
+				none := ""
+				req.ExpiresAt = &none
+			case expiresAt != "":
+				req.ExpiresAt = &expiresAt
+			}
+
+			visibility, err := vis.resolve()
+			if err != nil {
+				return err
+			}
+			patch, err := buildUploadRequestFileMetadata(visibility, crawlable, noCrawlable, index, noIndex)
+			if err != nil {
+				return err
+			}
+			if patch != nil {
+				// The API replaces file_metadata as a whole: merge the flags
+				// into the link's current document so other keys stay.
+				cur, err := cli.GetUploadRequest(cmd.Context(), args[0])
+				if err != nil {
+					return err
+				}
+				if req.FileMetadata, err = mergeJSONObjects(cur.FileMetadata, patch); err != nil {
+					return err
+				}
+			}
+
+			ur, err := cli.PatchUploadRequest(cmd.Context(), args[0], &req)
+			if err != nil {
+				return err
+			}
+			return a.renderUploadRequest(ur, "updated upload request %s\n")
+		},
+	}
+	f := cmd.Flags()
+	f.StringVar(&targetFolder, "target-folder", "", "destination folder path inside the collection (\"\" = collection root)")
+	f.StringVar(&label, "label", "", labelFlagHelp)
+	f.StringVar(&description, "description", "", descriptionFlagHelp)
+	f.BoolVar(&allowUploaderAccess, "allow-uploader-access", false, "show file URLs to uploaders (public/unlisted files only)")
+	f.BoolVar(&singleUse, "single-use", false, "auto-close the link after the next successful submission")
+	f.BoolVar(&useSubmissionFolders, "use-submission-folders", false, "store each submission in a unique subfolder")
+	f.BoolVar(&allowOverwrite, "allow-overwrite", false, "let the link replace files it uploaded itself (never other files)")
+	f.Int64Var(&maxFiles, "max-files", 0, "maximum total files that may be uploaded (0 = unlimited)")
+	f.StringVar(&maxFileSize, "max-file-size", "", "per-file size limit, e.g. 10MB, 500KB (0 = server limit)")
+	expiry.register(f)
+	f.BoolVar(&noExpiry, "no-expiry", false, "remove the expiry: the link stays open until closed or revoked")
+	vis.register(f)
+	f.BoolVar(&crawlable, "crawlable", false, "mark uploaded files crawlable")
+	f.BoolVar(&noCrawlable, "no-crawlable", false, "mark uploaded files non-crawlable")
+	f.BoolVar(&index, "index", false, "mark uploaded files indexable")
+	f.BoolVar(&noIndex, "no-index", false, "mark uploaded files non-indexable")
+	return cmd
+}
+
+// mergeJSONObjects merges the JSON object patch into base, recursing into
+// nested objects; patch wins. Either may be empty.
+func mergeJSONObjects(base, patch json.RawMessage) (json.RawMessage, error) {
+	var b, p map[string]any
+	if len(base) > 0 {
+		if err := json.Unmarshal(base, &b); err != nil {
+			return nil, err
+		}
+	}
+	if len(patch) > 0 {
+		if err := json.Unmarshal(patch, &p); err != nil {
+			return nil, err
+		}
+	}
+	return json.Marshal(mergeMaps(b, p))
+}
+
+func mergeMaps(base, patch map[string]any) map[string]any {
+	if base == nil {
+		base = map[string]any{}
+	}
+	for k, v := range patch {
+		pm, pok := v.(map[string]any)
+		bm, bok := base[k].(map[string]any)
+		if pok && bok {
+			base[k] = mergeMaps(bm, pm)
+			continue
+		}
+		base[k] = v
+	}
+	return base
 }
 
 // buildUploadRequestFileMetadata assembles the file_metadata document applied
@@ -206,7 +381,7 @@ func (a *app) newUploadRequestCloseCmd() *cobra.Command {
 				return err
 			}
 			status := "closed"
-			ur, err := cli.PatchUploadRequest(cmd.Context(), args[0], apiclient.PatchUploadRequestRequest{
+			ur, err := cli.PatchUploadRequest(cmd.Context(), args[0], &apiclient.PatchUploadRequestRequest{
 				Status: &status,
 			})
 			if err != nil {
@@ -287,6 +462,9 @@ func (a *app) renderUploadRequest(ur *apiclient.UploadRequest, textMsg string) e
 	}
 	if ur.Label != nil {
 		a.printf("label:      %s\n", *ur.Label)
+	}
+	if ur.Description != nil {
+		a.printf("description: %s\n", *ur.Description)
 	}
 	a.printf("single_use: %v\n", ur.SingleUse)
 	a.printf("overwrite:  %v\n", ur.AllowOverwrite)

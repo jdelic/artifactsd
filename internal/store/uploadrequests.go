@@ -145,16 +145,24 @@ func (s *Store) ListUploadRequests(ctx context.Context, collectionID *int64) ([]
 	return out, rows.Err()
 }
 
-// UpdateUploadRequest saves mutable fields of an upload request (label,
-// description, status, expires_at).
+// UpdateUploadRequest saves the settings of an upload request: target
+// folder, label, description, file metadata, behavior toggles, limits and
+// expiry. It never writes status, revoked_at or files_uploaded, so an edit
+// cannot reopen a link that a concurrent upload closed (single_use) or that was
+// revoked; use CloseUploadRequest to change the status. The collection is
+// fixed at creation. Files already uploaded keep the metadata they were stored
+// with: file_metadata is copied onto each file at upload time.
 func (s *Store) UpdateUploadRequest(ctx context.Context, ur *UploadRequest) error {
 	res, err := s.db.sql.ExecContext(
 		ctx,
 		`UPDATE upload_requests
-		 SET label = ?, description = ?, status = ?, expires_at = ?, revoked_at = ?
+		 SET target_folder = ?, label = ?, description = ?, file_metadata = ?,
+		     allow_uploader_access = ?, single_use = ?, use_submission_folders = ?,
+		     allow_overwrite = ?, max_files = ?, max_file_size = ?, expires_at = ?
 		 WHERE request_id = ?`,
-		ur.Label, ur.Description, ur.Status,
-		fmtTimePtr(ur.ExpiresAt), fmtTimePtr(ur.RevokedAt),
+		ur.TargetFolder, ur.Label, ur.Description, defaultJSON(ur.FileMetadata),
+		boolToInt(ur.AllowUploaderAccess), boolToInt(ur.SingleUse), boolToInt(ur.UseSubmissionFolders),
+		boolToInt(ur.AllowOverwrite), ur.MaxFiles, ur.MaxFileSize, fmtTimePtr(ur.ExpiresAt),
 		ur.RequestID,
 	)
 	if err != nil {
