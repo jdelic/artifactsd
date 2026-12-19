@@ -43,6 +43,9 @@ func TestUploadRequests_CRUD(t *testing.T) {
 	if got.Label == nil || *got.Label != label {
 		t.Errorf("Label = %v, want %q", got.Label, label)
 	}
+	if got.Style != UploadPageModern {
+		t.Errorf("Style = %q, want %q by default", got.Style, UploadPageModern)
+	}
 	if !got.AllowUploaderAccess {
 		t.Error("AllowUploaderAccess should be true")
 	}
@@ -377,6 +380,7 @@ func TestUpdateUploadRequest_AllSettings(t *testing.T) {
 	maxFiles, maxSize := int64(5), int64(1024)
 	exp := fixedNow.Add(24 * time.Hour)
 	stale.CollectionID = other.ID
+	stale.Style = UploadPageRetro
 	stale.TargetFolder = "q2"
 	stale.Label, stale.Description = &label, &desc
 	stale.FileMetadata = []byte(`{"access":{"visibility":"unlisted"}}`)
@@ -395,6 +399,9 @@ func TestUpdateUploadRequest_AllSettings(t *testing.T) {
 	}
 	if got.CollectionID != other.ID {
 		t.Errorf("collection_id = %d, want %d", got.CollectionID, other.ID)
+	}
+	if got.Style != UploadPageRetro {
+		t.Errorf("style = %q, want retro", got.Style)
 	}
 	if got.TargetFolder != "q2" || got.Label == nil || *got.Label != label || got.Description == nil || *got.Description != desc {
 		t.Errorf("folder/label/description = %q/%v/%v", got.TargetFolder, got.Label, got.Description)

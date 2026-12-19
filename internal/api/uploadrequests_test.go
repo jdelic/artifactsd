@@ -270,3 +270,36 @@ func TestUploadRequests_API_PatchCloseNeverDowngradesRevoke(t *testing.T) {
 		t.Errorf("status/label = %q/%v, want revoked/archived", got.Status, got.Label)
 	}
 }
+
+// TestUploadRequests_API_Style: links default to the modern page style; create
+// and PATCH accept modern or retro and reject anything else.
+func TestUploadRequests_API_Style(t *testing.T) {
+	h := mkUploadRequestHarness(t)
+	create := func(body string) (int, uploadRequestView) {
+		t.Helper()
+		rec := h.do(t, h.token, http.MethodPost, "/api/v1/upload-requests", []byte(body), nil)
+		var v uploadRequestView
+		_ = json.Unmarshal(rec.Body.Bytes(), &v)
+		return rec.Code, v
+	}
+	if code, v := create(`{"collection":"inbox"}`); code != http.StatusCreated || v.Style != "modern" {
+		t.Errorf("default: %d style=%q, want 201 modern", code, v.Style)
+	}
+	code, v := create(`{"collection":"inbox","style":"retro"}`)
+	if code != http.StatusCreated || v.Style != "retro" {
+		t.Fatalf("retro: %d style=%q", code, v.Style)
+	}
+	if code, _ := create(`{"collection":"inbox","style":"neon"}`); code != http.StatusBadRequest {
+		t.Errorf("create unknown style = %d, want 400", code)
+	}
+	path := "/api/v1/upload-requests/" + v.RequestID
+	if rec := h.do(t, h.token, http.MethodPatch, path, []byte(`{"style":"neon"}`), nil); rec.Code != http.StatusBadRequest {
+		t.Errorf("patch unknown style = %d, want 400", rec.Code)
+	}
+	rec := h.do(t, h.token, http.MethodPatch, path, []byte(`{"style":"modern"}`), nil)
+	var got uploadRequestView
+	_ = json.Unmarshal(rec.Body.Bytes(), &got)
+	if rec.Code != http.StatusOK || got.Style != "modern" {
+		t.Errorf("patch to modern: %d style=%q", rec.Code, got.Style)
+	}
+}

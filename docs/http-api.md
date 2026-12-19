@@ -252,6 +252,7 @@ Create body (all fields except `collection` optional):
 ```json
 { "collection": "inbox", "target_folder": "q2-deliverables",
   "label": "Q2 Deliverables", "description": "PDF or DOCX please.",
+  "style": "modern",
   "file_metadata": { "access": { "visibility": "private" } },
   "allow_uploader_access": false, "single_use": false,
   "use_submission_folders": true, "allow_overwrite": false,
@@ -277,7 +278,9 @@ already-closed link. Neither deletes uploaded files.
 
 `label` is the heading and browser-tab title of the upload page that uploaders
 see (default "Upload files"); it also names the link in lists. `description`
-is shown below it. Neither changes the uploaded files.
+is shown below it. Neither changes the uploaded files. `style` picks the look
+of the upload page: `modern` (the default, a plain card layout) or `retro` (the
+terminal look of the admin UI).
 
 **Editing** (`PATCH`) takes any create field; omitted fields keep their value.
 `collection` moves the link to another existing collection (`404` if it does

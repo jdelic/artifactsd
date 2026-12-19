@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/jdelic/artifactsd/internal/session"
 	"github.com/jdelic/artifactsd/internal/store"
+	"github.com/jdelic/artifactsd/internal/webfont"
 )
 
 // TestCreateUploadRequest_AllFields covers the admin create form's full
@@ -38,6 +40,7 @@ func TestCreateUploadRequest_AllFields(t *testing.T) {
 		"use_submission_folders": {"on"},
 		"allow_uploader_access":  {"on"},
 		"allow_overwrite":        {"on"},
+		"style":                  {"retro"},
 	}
 	r := withIdentity(httptest.NewRequest(http.MethodPost, "/upload-requests",
 		strings.NewReader(form.Encode())), id)
@@ -74,6 +77,9 @@ func TestCreateUploadRequest_AllFields(t *testing.T) {
 	}
 	if ur.ExpiresAt == nil {
 		t.Error("expires_at not set from expires_in duration")
+	}
+	if ur.Style != store.UploadPageRetro {
+		t.Errorf("style = %q, want retro", ur.Style)
 	}
 	var meta struct {
 		Access struct {
@@ -182,6 +188,7 @@ func TestEditUploadRequest(t *testing.T) {
 		`value="Old label"`, `value="old"`, `value="5"`, `value="10MB"`,
 		`<option value="unlisted" selected>`, `name="single_use" value="on" checked`,
 		`<option value="inbox" selected>`, `<option value="archive">`,
+		`<option value="modern" selected>`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("edit page lacks %s", want)
@@ -202,6 +209,7 @@ func TestEditUploadRequest(t *testing.T) {
 	}
 	body := save(url.Values{
 		"collection":      {"archive"},
+		"style":           {"retro"},
 		"target_folder":   {"new"},
 		"label":           {"New label"},
 		"description":     {"Added later"},
@@ -217,6 +225,9 @@ func TestEditUploadRequest(t *testing.T) {
 	}
 	if got.CollectionID != other.ID {
 		t.Errorf("collection_id = %d, want %d (archive)", got.CollectionID, other.ID)
+	}
+	if got.Style != store.UploadPageRetro {
+		t.Errorf("style = %q, want retro", got.Style)
 	}
 	if got.TargetFolder != "new" || got.Label == nil || *got.Label != "New label" ||
 		got.Description == nil || *got.Description != "Added later" {
@@ -250,5 +261,24 @@ func TestEditUploadRequest(t *testing.T) {
 	ha.h.ServeHTTP(rec, withIdentity(httptest.NewRequest(http.MethodGet, "/upload-requests/urq_nosuchlink", http.NoBody), id))
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("unknown link = %d, want 404", rec.Code)
+	}
+}
+
+// TestStaticFont: the admin keeps serving the VT323 font at its old URL from
+// internal/webfont, which the retro upload page shares.
+func TestStaticFont(t *testing.T) {
+	ha := newHarness(t)
+	rec := httptest.NewRecorder()
+	ha.h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/static/fonts/vt323.woff2", http.NoBody))
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "font/woff2" {
+		t.Fatalf("font = %d %q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	if !bytes.Equal(rec.Body.Bytes(), webfont.VT323) || !bytes.HasPrefix(webfont.VT323, []byte("wOF2")) {
+		t.Errorf("font body: %d bytes, want the embedded WOFF2 (%d bytes)", rec.Body.Len(), len(webfont.VT323))
+	}
+	rec = httptest.NewRecorder()
+	ha.h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/static/admin.css", http.NoBody))
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `url("fonts/vt323.woff2")`) {
+		t.Errorf("admin.css = %d, want it to reference fonts/vt323.woff2", rec.Code)
 	}
 }

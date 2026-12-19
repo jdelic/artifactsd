@@ -120,6 +120,14 @@ func (h *Handler) applyUploadRequestForm(r *http.Request, ur *store.UploadReques
 	}
 	ur.Label = optionalText(r.FormValue("label"))
 	ur.Description = optionalText(r.FormValue("description"))
+	switch style := r.FormValue("style"); {
+	case style == "":
+		ur.Style = store.UploadPageModern
+	case store.ValidUploadPageStyle(style):
+		ur.Style = style
+	default:
+		return "invalid page style: " + style, nil
+	}
 
 	// The absolute/relative expiry pair mirrors the CLI's --expires /
 	// --expires-in convention (design/10 §2). Both empty: no expiry.
@@ -233,6 +241,7 @@ type uploadRequestEditData struct {
 	TargetFolder         string
 	Label                string
 	Description          string
+	Style                string
 	ExpiresAt            string
 	MaxFiles             string
 	MaxFileSize          string
@@ -362,6 +371,7 @@ func (h *Handler) uploadRequestEditData(r *http.Request, ur *store.UploadRequest
 		AllowUploaderAccess:  ur.AllowUploaderAccess,
 		AllowOverwrite:       ur.AllowOverwrite,
 		FileVisibility:       "private",
+		Style:                ur.Style,
 	}
 	if ur.Label != nil {
 		d.Label = *ur.Label
@@ -490,7 +500,7 @@ func (h *Handler) loadUploadRequestsPanel(r *http.Request, newURL, errMsg string
 		Requests:    rows,
 		NewURL:      newURL,
 		Error:       errMsg,
-		Form:        uploadRequestEditData{FileVisibility: "private"},
+		Form:        uploadRequestEditData{FileVisibility: "private", Style: store.UploadPageModern},
 	}, nil
 }
 

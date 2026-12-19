@@ -137,6 +137,17 @@ const (
 	UploadRequestExpired = "expired"
 )
 
+// Upload page styles (design/15 §4).
+const (
+	UploadPageModern = "modern" // the original card layout; the default
+	UploadPageRetro  = "retro"  // the terminal look of the admin UI
+)
+
+// ValidUploadPageStyle reports whether s is a known upload page style.
+func ValidUploadPageStyle(s string) bool {
+	return s == UploadPageModern || s == UploadPageRetro
+}
+
 // UploadRequest is a shareable capability link that allows third-party file
 // uploads to a designated collection/folder (design/15).
 type UploadRequest struct {
@@ -155,12 +166,15 @@ type UploadRequest struct {
 	AllowOverwrite bool
 	MaxFiles       *int64
 	MaxFileSize    *int64
-	FilesUploaded  int64
-	Status         string
-	CreatedAt      time.Time
-	ExpiresAt      *time.Time
-	RevokedAt      *time.Time
-	LastUsedAt     *time.Time
+	// Style is how the public upload page looks: UploadPageModern or
+	// UploadPageRetro. Empty means modern on create.
+	Style         string
+	FilesUploaded int64
+	Status        string
+	CreatedAt     time.Time
+	ExpiresAt     *time.Time
+	RevokedAt     *time.Time
+	LastUsedAt    *time.Time
 }
 
 // IsActive reports whether the request can accept new uploads.

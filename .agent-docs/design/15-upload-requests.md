@@ -62,6 +62,7 @@ CREATE TABLE upload_requests (
     allow_uploader_access BOOLEAN NOT NULL DEFAULT 0, -- show file URLs to uploader on success
     use_submission_folders BOOLEAN NOT NULL DEFAULT 0,-- if true, nest files under {target_folder}/{submission_id}/
     allow_overwrite       BOOLEAN NOT NULL DEFAULT 0, -- (0005) may replace files this link wrote; never others
+    style                 TEXT NOT NULL DEFAULT 'modern', -- (0009) upload page look: modern|retro
     single_use            BOOLEAN NOT NULL DEFAULT 0, -- if true, auto-close after first successful submission
     max_files             INTEGER,                    -- optional cap on total files (across all submitters)
     max_file_size         INTEGER,                    -- optional per-file size override (≤ server max_upload_size)
@@ -151,6 +152,18 @@ consistent with the admin UI approach in [09](09-admin-ui.md)):
 - Size hint if `max_file_size` is set
 - Upload button; htmx `POST /r/{request_id}` with `multipart/form-data`
 
+The link's `style` picks one of two looks for the same form and script:
+
+- `modern` (default, and every link created before 0009): a card on a dark
+  background.
+- `retro`: the admin UI's terminal look ([09 §1](09-admin-ui.md)): a blue
+  screen with a cyan title bar (the label), a ridge-bordered "Upload" panel,
+  and a status bar with the size hint and a status word that the script sets
+  to READY, UPLOADING, DONE or ERROR. Results appear in their own "Done" or
+  "Error" panel. Its CSS is inline like the modern one; the VT323 font
+  (`internal/webfont`, shared with the admin UI) is inlined as a `data:` URI, so
+  only retro pages add `font-src data:` to the page's CSP.
+
 On success, the page shows:
 - "Files uploaded successfully"
 - If `allow_uploader_access = true` AND effective visibility is `public` or
@@ -221,6 +234,7 @@ GET    /api/v1/upload-requests/{id}/submissions   list submissions (files upload
   "collection": "inbox",
   "target_folder": "q2-deliverables",
   "label": "Q2 Deliverables Upload",
+  "style": "retro",
   "description": "Please upload your Q2 report here. PDF or DOCX accepted.",
   "file_metadata": {
     "access": { "visibility": "private" },
@@ -280,7 +294,7 @@ Close without revoking (no new uploads, existing files kept):
 ```
 artifactctl upload-request create <collection>
         [--target-folder <prefix>]
-        [--label <text>] [--description <text>]
+        [--label <text>] [--description <text>] [--style modern|retro]
         [--expires-in <dur>] [--expires <ts>]
         [--max-files <n>] [--max-file-size <size>]     # human sizes, 1024-based
         [--public|--unlisted|--protected|--private]    # file_metadata visibility

@@ -1,6 +1,10 @@
 package admin
 
-import "net/http"
+import (
+	"net/http"
+
+	"github.com/jdelic/artifactsd/internal/webfont"
+)
 
 // Routes returns the admin UI's handler, with relative patterns (mounted
 // under the server's configurable Admin.Path via http.StripPrefix, the same
@@ -9,6 +13,8 @@ func (h *Handler) Routes() http.Handler {
 	mux := http.NewServeMux()
 
 	mux.Handle("GET /static/", staticHandler())
+	// The font is shared with the retro upload page (internal/webfont).
+	mux.Handle("GET /static/fonts/vt323.woff2", http.HandlerFunc(webfont.ServeVT323))
 
 	mux.Handle("GET /{$}", http.HandlerFunc(h.dashboard))
 	mux.Handle("POST /logout", http.HandlerFunc(h.logout))

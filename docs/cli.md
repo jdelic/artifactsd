@@ -183,6 +183,7 @@ browser form, or agents) upload files without API credentials:
 ```
 artifactctl upload-request create <collection>
         [--target-folder <path>] [--label <text>] [--description <text>]
+        [--style modern|retro]
         [--expires <ts>] [--expires-in <dur>]
         [--max-files <n>] [--max-file-size <size>]
         [--public|--unlisted|--protected|--private]
@@ -209,7 +210,8 @@ alias.
 
 `--label` is the heading and browser-tab title of the upload page that
 uploaders see (default "Upload files") and names the link in lists;
-`--description` is shown below it.
+`--description` is shown below it. `--style` picks the look of the upload
+page: `modern` (default) or `retro`, the terminal look of the admin UI.
 
 `update` changes only the flags you pass: `--label ""` clears a text setting,
 `--max-files 0` / `--max-file-size 0` lift a limit, `--no-expiry` removes the

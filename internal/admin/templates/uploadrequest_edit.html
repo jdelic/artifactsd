@@ -30,6 +30,12 @@
       <label>Target folder <input type="text" name="target_folder" value="{{.TargetFolder}}" placeholder="uploads (optional; empty = collection root)"></label>
       <label title="The heading and browser-tab title of the upload page; uploaders see it. It also names the link in the upload request list. Empty: the page says &quot;Upload files&quot;.">Label <input type="text" name="label" value="{{.Label}}" placeholder="upload page heading, e.g. Client deliverables (optional)"></label>
       <label title="Shown below the label on the upload page, e.g. what to upload and in which format.">Description <input type="text" name="description" value="{{.Description}}" placeholder="instructions below the heading (optional)"></label>
+      <label title="How the upload page looks. Modern: a plain card layout. Retro: the terminal look of this admin interface.">Page style
+        <select name="style">
+          <option value="modern"{{if eq .Style "modern"}} selected{{end}}>modern</option>
+          <option value="retro"{{if eq .Style "retro"}} selected{{end}}>retro (terminal)</option>
+        </select>
+      </label>
       <label>Expires in <input type="text" name="expires_in" placeholder="7d (optional)"></label>
       <label>Expires at <input type="text" name="expires_at" value="{{.ExpiresAt}}" placeholder="2026-12-31T00:00:00Z (optional)"></label>
       <label>Max files <input type="text" name="max_files" value="{{.MaxFiles}}" placeholder="50 (optional)"></label>

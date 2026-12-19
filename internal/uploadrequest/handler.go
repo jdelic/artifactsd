@@ -27,6 +27,7 @@ import (
 	"github.com/jdelic/artifactsd/internal/meta"
 	"github.com/jdelic/artifactsd/internal/paths"
 	"github.com/jdelic/artifactsd/internal/store"
+	"github.com/jdelic/artifactsd/internal/webfont"
 )
 
 //go:embed templates/*.html
@@ -86,7 +87,16 @@ type templateData struct {
 	Description      string
 	MaxFileSize      int64
 	MaxFileSizeHuman string
+	// Style selects the page's look: store.UploadPageModern or UploadPageRetro.
+	Style string
+	// FontFace is the retro style's @font-face rule, with the font inlined
+	// as a data: URI (the CSP allows no font URL).
+	FontFace template.CSS
 }
+
+// retroFontFace is the @font-face rule for the retro style.
+var retroFontFace = template.CSS(`@font-face{font-family:"VT323";src:url("` + //nolint:gosec // our own constant rule; the data: URI is base64 of an embedded file
+	webfont.VT323DataURI() + `") format("woff2");font-display:swap}`)
 
 // serveForm renders the upload landing page (GET /r/{request_id}).
 func (h *Handler) serveForm(w http.ResponseWriter, r *http.Request) {
@@ -109,6 +119,13 @@ func (h *Handler) serveForm(w http.ResponseWriter, r *http.Request) {
 		Nonce:       nonce,
 		Label:       strFromPtr(ur.Label),
 		Description: strFromPtr(ur.Description),
+		Style:       store.UploadPageModern,
+	}
+	fontSrc := ""
+	if ur.Style == store.UploadPageRetro {
+		data.Style = store.UploadPageRetro
+		data.FontFace = retroFontFace
+		fontSrc = "; font-src data:"
 	}
 	if ur.MaxFileSize != nil {
 		data.MaxFileSize = *ur.MaxFileSize
@@ -124,8 +141,9 @@ func (h *Handler) serveForm(w http.ResponseWriter, r *http.Request) {
 	hdr.Set("Content-Type", "text/html; charset=utf-8")
 	// The page runs on the main origin: allow only its own nonce'd script and
 	// style, XHR back to this origin, and nothing else (artifactsd-m9e.8).
+	// The retro style also needs its inlined font (font-src data:).
 	hdr.Set("Content-Security-Policy", "default-src 'none'; script-src 'nonce-"+nonce+
-		"'; style-src 'nonce-"+nonce+"'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+		"'; style-src 'nonce-"+nonce+"'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"+fontSrc)
 	hdr.Set("X-Content-Type-Options", "nosniff")
 	// The URL is a capability; never leak it in a Referer.
 	hdr.Set("Referrer-Policy", "no-referrer")

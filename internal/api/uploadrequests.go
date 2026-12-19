@@ -21,6 +21,7 @@ type uploadRequestView struct {
 	TargetFolder         string          `json:"target_folder"`
 	Label                *string         `json:"label,omitempty"`
 	Description          *string         `json:"description,omitempty"`
+	Style                string          `json:"style"`
 	FileMetadata         json.RawMessage `json:"file_metadata,omitempty"`
 	AllowUploaderAccess  bool            `json:"allow_uploader_access"`
 	SingleUse            bool            `json:"single_use"`
@@ -57,6 +58,7 @@ func (h *Handler) toUploadRequestView(collection string, ur *store.UploadRequest
 		TargetFolder:         ur.TargetFolder,
 		Label:                ur.Label,
 		Description:          ur.Description,
+		Style:                ur.Style,
 		FileMetadata:         ur.FileMetadata,
 		AllowUploaderAccess:  ur.AllowUploaderAccess,
 		SingleUse:            ur.SingleUse,
@@ -85,6 +87,7 @@ type createUploadRequestBody struct {
 	TargetFolder         string          `json:"target_folder"`
 	Label                *string         `json:"label,omitempty"`
 	Description          *string         `json:"description,omitempty"`
+	Style                string          `json:"style,omitempty"` // "modern" (default) or "retro"
 	FileMetadata         json.RawMessage `json:"file_metadata,omitempty"`
 	AllowUploaderAccess  bool            `json:"allow_uploader_access"`
 	SingleUse            bool            `json:"single_use"`
@@ -106,6 +109,7 @@ type patchUploadRequestBody struct {
 	TargetFolder         *string         `json:"target_folder,omitempty"`
 	Label                *string         `json:"label,omitempty"`
 	Description          *string         `json:"description,omitempty"`
+	Style                *string         `json:"style,omitempty"`
 	FileMetadata         json.RawMessage `json:"file_metadata,omitempty"`
 	AllowUploaderAccess  *bool           `json:"allow_uploader_access,omitempty"`
 	SingleUse            *bool           `json:"single_use,omitempty"`
@@ -160,6 +164,15 @@ func (h *Handler) createUploadRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	style := store.UploadPageModern
+	if req.Style != "" {
+		if !store.ValidUploadPageStyle(req.Style) {
+			writeError(w, http.StatusBadRequest, CodeBadRequest, errInvalidStyle)
+			return
+		}
+		style = req.Style
+	}
+
 	// Validate max_file_size ≤ server limit.
 	if req.MaxFileSize != nil && *req.MaxFileSize > h.cfg.Limits.MaxUploadSize {
 		writeError(w, http.StatusBadRequest, CodeBadRequest, "max_file_size exceeds server limit")
@@ -192,6 +205,7 @@ func (h *Handler) createUploadRequest(w http.ResponseWriter, r *http.Request) {
 		TargetFolder:         targetFolder,
 		Label:                req.Label,
 		Description:          req.Description,
+		Style:                style,
 		FileMetadata:         fileMetaJSON,
 		AllowUploaderAccess:  req.AllowUploaderAccess,
 		SingleUse:            req.SingleUse,
@@ -286,6 +300,13 @@ func (h *Handler) patchUploadRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Description != nil {
 		ur.Description = emptyToNil(*req.Description)
+	}
+	if req.Style != nil {
+		if !store.ValidUploadPageStyle(*req.Style) {
+			writeError(w, http.StatusBadRequest, CodeBadRequest, errInvalidStyle)
+			return
+		}
+		ur.Style = *req.Style
 	}
 	if req.AllowUploaderAccess != nil {
 		ur.AllowUploaderAccess = *req.AllowUploaderAccess
@@ -397,6 +418,8 @@ func (h *Handler) patchUploadRequest(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, h.toUploadRequestView(c.Name, reloaded))
 }
+
+const errInvalidStyle = `style must be "modern" or "retro"`
 
 // emptyToNil maps "" to nil, the stored form of an unset optional text.
 func emptyToNil(s string) *string {
