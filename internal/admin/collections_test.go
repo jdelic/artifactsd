@@ -141,6 +141,9 @@ func TestCollectionTree_BrowseDelete(t *testing.T) {
 	if !strings.Contains(uploadForm, `data-shortcut="u"`) || !strings.Contains(uploadForm, "nc-upload-progress") {
 		t.Errorf("upload form lacks shortcut or progress elements: %s", uploadForm)
 	}
+	if !strings.Contains(uploadForm, `name="file" multiple`) {
+		t.Errorf("upload form does not accept several files: %s", uploadForm)
+	}
 
 	// Seed a file at the root (the UI uploads via the session flow below,
 	// which completes on the API's capability URL).

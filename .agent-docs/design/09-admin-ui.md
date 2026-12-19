@@ -80,6 +80,15 @@ auth is env-configured, not edited in the UI.)
   from the admin's or the API's JSON error body, or the first line of a
   plain-text one (the CSRF gate); a proxy's HTML error page shows only the
   status.
+- The file input accepts several files at once (e.g. a batch of photos from a
+  phone's library). They are uploaded one after the other, each through its own
+  session, and the tree is refreshed once at the end; a failure is reported per
+  file and does not stop the rest. Repeated names within one batch get a
+  `-2`, `-3`, ... suffix before the extension so they cannot replace each
+  other.
+- The subfolder field survives the tree refresh after an upload (and any other
+  swap of the tree panel in the same folder), so consecutive uploads keep
+  landing in the same subfolder until it is cleared.
 - Folder/tree upload mirrors `artifactctl put-tree` (multiple files under a
   prefix) — optional for first cut.
 
