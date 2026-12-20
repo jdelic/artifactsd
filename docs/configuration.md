@@ -296,6 +296,37 @@ address rather than the proxy's. The janitor reaps expired objects and
 abandoned upload sessions every `JANITOR_INTERVAL`, `JANITOR_BATCH_SIZE` rows at
 a time; trigger a pass on demand with `artifactctl maintenance cleanup`.
 
+## Email notifications (SMTP)
+
+Upload links can email a list of addresses whenever an upload through them
+completes. That needs an outgoing mail server; without
+`ARTIFACTSD_SMTP_HOST` the feature is off, the admin UI shows the notification
+field disabled with a note, and the API refuses `notify_emails` with `400`.
+All settings are env-only, like the other credentials.
+
+| Setting | Env | Default |
+|---------|-----|---------|
+| SMTP server host (bare host or IP) | `ARTIFACTSD_SMTP_HOST` | (unset → notifications off) |
+| SMTP port | `ARTIFACTSD_SMTP_PORT` | `587` |
+| Sender address (envelope and `From:`) | `ARTIFACTSD_SMTP_FROM` | (required with a host) |
+| Username / password (AUTH PLAIN) | `ARTIFACTSD_SMTP_USERNAME` / `ARTIFACTSD_SMTP_PASSWORD` | (none; set both or neither) |
+| Transport security | `ARTIFACTSD_SMTP_TLS` | `starttls` |
+
+`ARTIFACTSD_SMTP_TLS` is one of:
+
+- `starttls` (default, submission port 587): connect in plaintext and
+  **require** `STARTTLS` before anything else is sent. A server that does not
+  offer it gets nothing; there is no silent fallback to cleartext.
+- `tls` (port 465): TLS from the first byte.
+- `none`: plaintext, for a local relay. Credentials are refused at startup
+  unless the host is a loopback address.
+
+The server certificate is verified against the system roots. Delivery is
+best effort and asynchronous: an upload never waits for the mail server,
+failures are logged (`notify: sending email failed`) and not retried, and up to
+64 messages are queued, beyond which new ones are dropped with a warning.
+Messages still queued at shutdown are lost.
+
 ## Logging
 
 - **Access logs → stdout**, structured, one event per request.

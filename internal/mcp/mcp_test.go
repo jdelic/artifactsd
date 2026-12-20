@@ -380,3 +380,23 @@ func TestCreateCollection_ExpiresIn(t *testing.T) {
 		t.Errorf("invalid expires_in should be a tool error, got %+v", res.StructuredContent)
 	}
 }
+
+func TestCreateUploadRequest_NotifyEmails(t *testing.T) {
+	ts := testserver.NewWithEnv(t, map[string]string{
+		"ARTIFACTSD_SMTP_HOST": "mail.example.com",
+		"ARTIFACTSD_SMTP_FROM": "artifacts@example.com",
+	})
+	httpSrv := httptest.NewServer(New(Config{BaseURL: ts.BaseURL}).Handler())
+	t.Cleanup(httpSrv.Close)
+	h := &mcpHarness{t: t, ts: ts, cs: connectMCP(t, httpSrv.URL, ts.AdminToken)}
+
+	h.call("artifact_create_collection", map[string]any{"name": "inbox"})
+	out := h.call("artifact_create_upload_request", map[string]any{
+		"collection": "inbox", "notify_emails": []string{"a@example.com", "b@example.com"},
+	})
+	got := h.call("artifact_get_upload_request", map[string]any{"request_id": out["request_id"]})
+	emails, _ := got["notify_emails"].([]any)
+	if len(emails) != 2 || emails[0] != "a@example.com" || emails[1] != "b@example.com" {
+		t.Errorf("notify_emails = %v", got["notify_emails"])
+	}
+}

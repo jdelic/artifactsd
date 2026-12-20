@@ -164,3 +164,71 @@ func TestUploadRequests_API_NotFound(t *testing.T) {
 		t.Errorf("get missing = %d, want 404", rec.Code)
 	}
 }
+
+var smtpEnv = map[string]string{
+	"ARTIFACTSD_SMTP_HOST": "mail.example.com",
+	"ARTIFACTSD_SMTP_FROM": "artifacts@example.com",
+}
+
+func TestUploadRequests_API_NotifyEmails(t *testing.T) {
+	h := newHarnessEnv(t, smtpEnv)
+	if rec := h.do(t, h.token, http.MethodPost, "/api/v1/collections", []byte(`{"name":"inbox"}`), nil); rec.Code != http.StatusCreated {
+		t.Fatalf("create collection = %d (%s)", rec.Code, rec.Body)
+	}
+
+	rec := h.do(t, h.token, http.MethodPost, "/api/v1/upload-requests",
+		[]byte(`{"collection":"inbox","notify_emails":[" a@example.com","b@example.com","A@example.com",""]}`), nil)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create = %d (%s)", rec.Code, rec.Body)
+	}
+	var uv uploadRequestView
+	if err := json.Unmarshal(rec.Body.Bytes(), &uv); err != nil {
+		t.Fatal(err)
+	}
+	if len(uv.NotifyEmails) != 2 || uv.NotifyEmails[0] != "a@example.com" || uv.NotifyEmails[1] != "b@example.com" {
+		t.Errorf("notify_emails = %q, want trimmed and deduplicated", uv.NotifyEmails)
+	}
+
+	for _, bad := range []string{`["not-an-email"]`, `["Name <a@example.com>"]`, `["a@example.com, b@example.com"]`} {
+		rec = h.do(t, h.token, http.MethodPost, "/api/v1/upload-requests",
+			[]byte(`{"collection":"inbox","notify_emails":`+bad+`}`), nil)
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("notify_emails %s: create = %d (%s), want 400", bad, rec.Code, rec.Body)
+		}
+	}
+
+	// PATCH replaces the list; an empty list turns notifications off.
+	rec = h.do(t, h.token, http.MethodPatch, "/api/v1/upload-requests/"+uv.RequestID,
+		[]byte(`{"notify_emails":["c@example.com"]}`), nil)
+	if rec.Code != http.StatusOK || !bytes.Contains(rec.Body.Bytes(), []byte(`"notify_emails":["c@example.com"]`)) {
+		t.Fatalf("patch = %d (%s)", rec.Code, rec.Body)
+	}
+	rec = h.do(t, h.token, http.MethodPatch, "/api/v1/upload-requests/"+uv.RequestID, []byte(`{"notify_emails":[]}`), nil)
+	if rec.Code != http.StatusOK || bytes.Contains(rec.Body.Bytes(), []byte(`notify_emails`)) {
+		t.Fatalf("patch clear = %d (%s)", rec.Code, rec.Body)
+	}
+	rec = h.do(t, h.token, http.MethodPatch, "/api/v1/upload-requests/"+uv.RequestID, []byte(`{"notify_emails":["bad"]}`), nil)
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("patch invalid = %d, want 400", rec.Code)
+	}
+}
+
+func TestUploadRequests_API_NotifyEmailsNeedSMTP(t *testing.T) {
+	h := mkUploadRequestHarness(t) // no SMTP configured
+	rec := h.do(t, h.token, http.MethodPost, "/api/v1/upload-requests",
+		[]byte(`{"collection":"inbox","notify_emails":["a@example.com"]}`), nil)
+	if rec.Code != http.StatusBadRequest || !bytes.Contains(rec.Body.Bytes(), []byte("ARTIFACTSD_SMTP_HOST")) {
+		t.Fatalf("create without SMTP = %d (%s), want 400 naming the setting", rec.Code, rec.Body)
+	}
+	// Turning notifications off never needs SMTP.
+	rec = h.do(t, h.token, http.MethodPost, "/api/v1/upload-requests", []byte(`{"collection":"inbox","notify_emails":[]}`), nil)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create with empty list = %d (%s)", rec.Code, rec.Body)
+	}
+	var uv uploadRequestView
+	_ = json.Unmarshal(rec.Body.Bytes(), &uv)
+	rec = h.do(t, h.token, http.MethodPatch, "/api/v1/upload-requests/"+uv.RequestID, []byte(`{"notify_emails":[]}`), nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("patch clear without SMTP = %d (%s)", rec.Code, rec.Body)
+	}
+}

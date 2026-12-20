@@ -26,6 +26,7 @@ type uploadRequestView struct {
 	SingleUse            bool            `json:"single_use"`
 	UseSubmissionFolders bool            `json:"use_submission_folders"`
 	AllowOverwrite       bool            `json:"allow_overwrite"`
+	NotifyEmails         []string        `json:"notify_emails,omitempty"`
 	MaxFiles             *int64          `json:"max_files,omitempty"`
 	MaxFileSize          *int64          `json:"max_file_size,omitempty"`
 	FilesUploaded        int64           `json:"files_uploaded"`
@@ -62,6 +63,7 @@ func (h *Handler) toUploadRequestView(collection string, ur *store.UploadRequest
 		SingleUse:            ur.SingleUse,
 		UseSubmissionFolders: ur.UseSubmissionFolders,
 		AllowOverwrite:       ur.AllowOverwrite,
+		NotifyEmails:         ur.NotifyEmails,
 		MaxFiles:             ur.MaxFiles,
 		MaxFileSize:          ur.MaxFileSize,
 		FilesUploaded:        ur.FilesUploaded,
@@ -91,10 +93,13 @@ type createUploadRequestBody struct {
 	UseSubmissionFolders bool            `json:"use_submission_folders"`
 	// AllowOverwrite lets the link replace files it uploaded itself; it can
 	// never replace files from any other writer (artifactsd-m9e.1).
-	AllowOverwrite bool    `json:"allow_overwrite"`
-	MaxFiles       *int64  `json:"max_files,omitempty"`
-	MaxFileSize    *int64  `json:"max_file_size,omitempty"`
-	ExpiresAt      *string `json:"expires_at,omitempty"`
+	AllowOverwrite bool `json:"allow_overwrite"`
+	// NotifyEmails receive an email per committed submission (design/15 §12);
+	// requires a configured SMTP server.
+	NotifyEmails []string `json:"notify_emails,omitempty"`
+	MaxFiles     *int64   `json:"max_files,omitempty"`
+	MaxFileSize  *int64   `json:"max_file_size,omitempty"`
+	ExpiresAt    *string  `json:"expires_at,omitempty"`
 }
 
 // patchUploadRequestBody holds mutable fields for PATCH.
@@ -103,6 +108,9 @@ type patchUploadRequestBody struct {
 	Description *string `json:"description,omitempty"`
 	Status      *string `json:"status,omitempty"`
 	ExpiresAt   *string `json:"expires_at,omitempty"`
+	// NotifyEmails replaces the recipient list; an empty list turns
+	// notifications off.
+	NotifyEmails *[]string `json:"notify_emails,omitempty"`
 }
 
 // createUploadRequest mints a new upload request link (design/15 §5).
@@ -148,6 +156,11 @@ func (h *Handler) createUploadRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	notifyEmails, ok := h.validateNotifyEmails(w, req.NotifyEmails)
+	if !ok {
+		return
+	}
+
 	// Validate max_file_size ≤ server limit.
 	if req.MaxFileSize != nil && *req.MaxFileSize > h.cfg.Limits.MaxUploadSize {
 		writeError(w, http.StatusBadRequest, CodeBadRequest, "max_file_size exceeds server limit")
@@ -185,6 +198,7 @@ func (h *Handler) createUploadRequest(w http.ResponseWriter, r *http.Request) {
 		SingleUse:            req.SingleUse,
 		UseSubmissionFolders: req.UseSubmissionFolders,
 		AllowOverwrite:       req.AllowOverwrite,
+		NotifyEmails:         notifyEmails,
 		MaxFiles:             req.MaxFiles,
 		MaxFileSize:          req.MaxFileSize,
 		ExpiresAt:            expiresAt,
@@ -269,6 +283,13 @@ func (h *Handler) patchUploadRequest(w http.ResponseWriter, r *http.Request) {
 		}
 		ur.ExpiresAt = &t
 	}
+	if req.NotifyEmails != nil {
+		emails, ok := h.validateNotifyEmails(w, *req.NotifyEmails)
+		if !ok {
+			return
+		}
+		ur.NotifyEmails = emails
+	}
 
 	if err := h.store.UpdateUploadRequest(r.Context(), ur); err != nil {
 		if errors.Is(err, store.ErrNotFound) {
@@ -331,6 +352,21 @@ func (h *Handler) listUploadRequestSubmissions(w http.ResponseWriter, r *http.Re
 		})
 	}
 	writeJSON(w, http.StatusOK, listResponse[uploadRequestSubmissionView]{Items: items})
+}
+
+// validateNotifyEmails checks notification recipients and that mail can be
+// sent at all, answering 400 otherwise.
+func (h *Handler) validateNotifyEmails(w http.ResponseWriter, in []string) ([]string, bool) {
+	emails, err := uploadrequest.ValidateNotifyEmails(in)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, CodeBadRequest, err.Error())
+		return nil, false
+	}
+	if len(emails) > 0 && !h.cfg.SMTP.Enabled() {
+		writeError(w, http.StatusBadRequest, CodeBadRequest, uploadrequest.ErrNotifyNeedsSMTP.Error())
+		return nil, false
+	}
+	return emails, true
 }
 
 // lookupUploadRequest resolves {request_id} and its collection.

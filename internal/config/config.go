@@ -62,6 +62,7 @@ type Config struct {
 	Policy    DefaultPolicy
 	Limits    Limits
 	Bootstrap Bootstrap
+	SMTP      SMTP
 }
 
 // Server holds core HTTP/server settings.
@@ -254,4 +255,36 @@ type Limits struct {
 // AdminEnabled reports whether any admin access mechanism is configured.
 func (c *Config) AdminEnabled() bool {
 	return c.OIDC.Enabled() || c.Admin.BasicUser != ""
+}
+
+// SMTPTLSMode selects how the SMTP connection is secured.
+type SMTPTLSMode string
+
+const (
+	// SMTPStartTLS connects in plaintext and requires the server to upgrade
+	// with STARTTLS before anything else is sent (submission, port 587).
+	SMTPStartTLS SMTPTLSMode = "starttls"
+	// SMTPImplicitTLS connects over TLS from the first byte (port 465).
+	SMTPImplicitTLS SMTPTLSMode = "tls"
+	// SMTPNoTLS sends in plaintext. Credentials are refused unless the host
+	// is a loopback address (e.g. a local relay).
+	SMTPNoTLS SMTPTLSMode = "none"
+)
+
+// SMTP holds the outgoing mail server used for upload-request notifications
+// (design/15 §12). Env-only, like every other credential (design/12 §2).
+type SMTP struct {
+	Host     string
+	Port     int
+	Username string
+	Password string
+	// From is the envelope sender and From: header address.
+	From string
+	TLS  SMTPTLSMode
+}
+
+// Enabled reports whether an SMTP server is configured, i.e. whether email
+// notifications can be sent at all.
+func (s *SMTP) Enabled() bool {
+	return s.Host != ""
 }

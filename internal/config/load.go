@@ -20,6 +20,7 @@ const (
 	defaultMaxFilesPerCollection = 10000
 	defaultAuthFailMax           = 10
 	defaultJanitorBatchSize      = 500
+	defaultSMTPPort              = 587
 )
 
 var (
@@ -134,6 +135,12 @@ func Load(args []string, getenv Getenv, out io.Writer) (*Config, error) {
 		Token: getenv("ARTIFACTSD_BOOTSTRAP_TOKEN"),
 	}
 
+	smtp, err := loadSMTP(getenv)
+	if err != nil {
+		return nil, err
+	}
+	c.SMTP = smtp
+
 	return c, nil
 }
 
@@ -204,6 +211,23 @@ func loadLimits(getenv Getenv) (Limits, error) {
 		return lim, fmt.Errorf("invalid limit configuration: %s", strings.Join(errs, "; "))
 	}
 	return lim, nil
+}
+
+// loadSMTP reads the outgoing mail server settings: env-only, as they carry
+// credentials (design/12 §2).
+func loadSMTP(getenv Getenv) (SMTP, error) {
+	port, err := envInt(getenv, "ARTIFACTSD_SMTP_PORT", defaultSMTPPort)
+	if err != nil {
+		return SMTP{}, err
+	}
+	return SMTP{
+		Host:     strings.TrimSpace(getenv("ARTIFACTSD_SMTP_HOST")),
+		Port:     port,
+		Username: getenv("ARTIFACTSD_SMTP_USERNAME"),
+		Password: getenv("ARTIFACTSD_SMTP_PASSWORD"),
+		From:     strings.TrimSpace(getenv("ARTIFACTSD_SMTP_FROM")),
+		TLS:      SMTPTLSMode(strings.ToLower(envStr(getenv, "ARTIFACTSD_SMTP_TLS", string(SMTPStartTLS)))),
+	}, nil
 }
 
 // --- env helpers -----------------------------------------------------------

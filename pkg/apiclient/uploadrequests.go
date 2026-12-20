@@ -20,6 +20,7 @@ type UploadRequest struct {
 	SingleUse            bool            `json:"single_use"`
 	UseSubmissionFolders bool            `json:"use_submission_folders"`
 	AllowOverwrite       bool            `json:"allow_overwrite"`
+	NotifyEmails         []string        `json:"notify_emails,omitempty"`
 	MaxFiles             *int64          `json:"max_files,omitempty"`
 	MaxFileSize          *int64          `json:"max_file_size,omitempty"`
 	FilesUploaded        int64           `json:"files_uploaded"`
@@ -49,9 +50,12 @@ type CreateUploadRequestRequest struct {
 	SingleUse            bool            `json:"single_use,omitempty"`
 	UseSubmissionFolders bool            `json:"use_submission_folders,omitempty"`
 	AllowOverwrite       bool            `json:"allow_overwrite,omitempty"`
-	MaxFiles             *int64          `json:"max_files,omitempty"`
-	MaxFileSize          *int64          `json:"max_file_size,omitempty"`
-	ExpiresAt            *string         `json:"expires_at,omitempty"`
+	// NotifyEmails receive an email per completed submission; the server
+	// needs SMTP configured.
+	NotifyEmails []string `json:"notify_emails,omitempty"`
+	MaxFiles     *int64   `json:"max_files,omitempty"`
+	MaxFileSize  *int64   `json:"max_file_size,omitempty"`
+	ExpiresAt    *string  `json:"expires_at,omitempty"`
 }
 
 // PatchUploadRequestRequest is the body for PatchUploadRequest.
@@ -60,6 +64,9 @@ type PatchUploadRequestRequest struct {
 	Description *string `json:"description,omitempty"`
 	Status      *string `json:"status,omitempty"`
 	ExpiresAt   *string `json:"expires_at,omitempty"`
+	// NotifyEmails replaces the recipient list; a pointer to an empty slice
+	// turns notifications off.
+	NotifyEmails *[]string `json:"notify_emails,omitempty"`
 }
 
 // CreateUploadRequest creates a new upload request link (design/15 §5).

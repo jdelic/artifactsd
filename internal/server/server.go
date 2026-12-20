@@ -8,6 +8,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"sync"
 	"time"
 
@@ -21,6 +22,7 @@ import (
 	"github.com/jdelic/artifactsd/internal/blob"
 	"github.com/jdelic/artifactsd/internal/config"
 	"github.com/jdelic/artifactsd/internal/janitor"
+	"github.com/jdelic/artifactsd/internal/notify"
 	"github.com/jdelic/artifactsd/internal/ratelimit"
 	"github.com/jdelic/artifactsd/internal/serve"
 	"github.com/jdelic/artifactsd/internal/session"
@@ -142,13 +144,14 @@ func New(opts Options) *Server { //nolint:gocritic // Options is built once at c
 			Logger:  opts.Logger,
 		})
 		s.uploadReq = uploadrequest.New(uploadrequest.Deps{
-			Store:   opts.Store,
-			Blob:    opts.Blob,
-			Config:  opts.Config,
-			Audit:   audit.NewRecorder(opts.Store.AuditSink(), opts.Logger),
-			Logger:  opts.Logger,
-			BaseURL: opts.Config.Server.BaseURL,
-			Proxies: s.proxies,
+			Store:    opts.Store,
+			Blob:     opts.Blob,
+			Config:   opts.Config,
+			Audit:    audit.NewRecorder(opts.Store.AuditSink(), opts.Logger),
+			Logger:   opts.Logger,
+			BaseURL:  opts.Config.Server.BaseURL,
+			Proxies:  s.proxies,
+			Notifier: newNotifier(opts.Config, opts.Logger),
 		})
 	}
 	handler := opts.Handler
@@ -236,4 +239,18 @@ func viewerLogin(cfg *config.Config) *policy.ViewerLogin {
 		return nil
 	}
 	return &policy.ViewerLogin{Issuer: cfg.OIDC.Issuer, ClientID: cfg.OIDC.ClientID, GroupClaim: cfg.Admin.GroupClaim}
+}
+
+// newNotifier returns the background email dispatcher for upload-request
+// notifications, or nil when no SMTP server is configured (design/15 §12).
+// A nil *notify.Dispatcher must not reach the interface, so it is typed here.
+func newNotifier(cfg *config.Config, logger *slog.Logger) uploadrequest.Notifier {
+	if !cfg.SMTP.Enabled() {
+		return nil
+	}
+	helo := "localhost"
+	if u, err := url.Parse(cfg.Server.BaseURL); err == nil && u.Hostname() != "" {
+		helo = u.Hostname()
+	}
+	return notify.NewDispatcher(notify.NewMailer(cfg.SMTP, helo), logger)
 }

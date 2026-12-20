@@ -242,7 +242,8 @@ POST   /api/v1/upload-requests                          create                ad
 GET    /api/v1/upload-requests                          list                  admin
 GET    /api/v1/upload-requests/{id}                     get one               admin
 PATCH  /api/v1/upload-requests/{id}                     update label/expiry/  admin
-                                                        status (e.g. closed)
+                                                        status (e.g. closed)/
+                                                        notify_emails
 DELETE /api/v1/upload-requests/{id}                     revoke                admin
 GET    /api/v1/upload-requests/{id}/submissions         list submissions      admin
 ```
@@ -255,6 +256,7 @@ Create body (all fields except `collection` optional):
   "file_metadata": { "access": { "visibility": "private" } },
   "allow_uploader_access": false, "single_use": false,
   "use_submission_folders": true, "allow_overwrite": false,
+  "notify_emails": ["alice@example.com", "bob@example.com"],
   "max_files": 50, "max_file_size": 52428800,
   "expires_at": "2026-08-01T00:00:00Z" }
 ```
@@ -274,6 +276,18 @@ prefer `use_submission_folders` for links shared with several people. **Closing*
 (`PATCH {"status":"closed"}`) stops new uploads and keeps the files;
 **revoking** (`DELETE`) is the permanent form and also escalates an
 already-closed link. Neither deletes uploaded files.
+
+`notify_emails` (up to 20 bare addresses) get one email per completed
+submission, single- or multi-file, listing each uploaded file's name and size.
+A file gets a link (`{base_url}/c/{collection}/{path}`) only when that link can
+work for the recipient: its effective visibility is `public` or `unlisted`, or
+`protected` with credentials configured, and neither the collection nor a
+parent folder is private. Private files are listed without a link. The upload
+link URL itself is never included. Notifications need SMTP configured on the
+server (see [configuration](configuration.md#email-notifications-smtp));
+otherwise a non-empty `notify_emails` is refused with `400`. `PATCH` with
+`notify_emails` replaces the list; `[]` turns notifications off. Failed or
+rejected uploads send nothing.
 
 Public routes (no auth — possession of the URL is the capability):
 

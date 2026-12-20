@@ -83,7 +83,7 @@ units publish the port on host `127.0.0.1` only.
 | `artifact_get_public_url` | local compose | builds a `/c/...` URL |
 | `artifact_create_share` | `POST .../shares` | returns a `/s/...` URL |
 | `artifact_get_crawl_tree` | `GET .../crawl` | policy-filtered enumeration |
-| `artifact_create_upload_request` | `POST /upload-requests` | returns a shareable `/r/...` upload URL; optional `file_metadata` |
+| `artifact_create_upload_request` | `POST /upload-requests` | returns a shareable `/r/...` upload URL; optional `file_metadata`, `notify_emails` (needs SMTP on the server) |
 | `artifact_list_upload_requests` | `GET /upload-requests` | all links + status |
 | `artifact_get_upload_request` | `GET /upload-requests/{id}` | status, files uploaded |
 | `artifact_revoke_upload_request` | `DELETE /upload-requests/{id}` | permanently close the link |

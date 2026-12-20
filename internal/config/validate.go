@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/mail"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -68,6 +69,7 @@ func (c *Config) Validate() error {
 	c.validateAdmin(add)
 	c.validatePolicy(add)
 	c.validateLimits(add)
+	c.validateSMTP(add)
 
 	if len(probs) == 0 {
 		return nil
@@ -186,6 +188,48 @@ func (c *Config) validateLimits(add func(string, ...any)) {
 	}
 }
 
+func (c *Config) validateSMTP(add func(string, ...any)) {
+	s := c.SMTP
+	if !s.Enabled() {
+		if s.Username != "" || s.Password != "" || s.From != "" {
+			add("SMTP settings are set but ARTIFACTSD_SMTP_HOST is not")
+		}
+		return
+	}
+	if strings.ContainsAny(s.Host, "/: ") {
+		add("ARTIFACTSD_SMTP_HOST %q must be a bare host name or IP (set the port with ARTIFACTSD_SMTP_PORT)", s.Host)
+	}
+	if s.Port < 1 || s.Port > 65535 {
+		add("ARTIFACTSD_SMTP_PORT %d must be between 1 and 65535", s.Port)
+	}
+	if s.From == "" {
+		add("ARTIFACTSD_SMTP_FROM is required when ARTIFACTSD_SMTP_HOST is set")
+	} else if a, err := mail.ParseAddress(s.From); err != nil || a.Name != "" || a.Address != s.From {
+		add("ARTIFACTSD_SMTP_FROM %q must be a bare email address (e.g. artifacts@example.com)", s.From)
+	}
+	if (s.Username == "") != (s.Password == "") {
+		add("ARTIFACTSD_SMTP_USERNAME and ARTIFACTSD_SMTP_PASSWORD must be set together")
+	}
+	switch s.TLS {
+	case SMTPStartTLS, SMTPImplicitTLS:
+	case SMTPNoTLS:
+		if s.Username != "" && !isLoopbackHost(s.Host) {
+			add("ARTIFACTSD_SMTP_TLS=none sends credentials in cleartext; it is allowed with a username only for a loopback host")
+		}
+	default:
+		add("ARTIFACTSD_SMTP_TLS %q must be one of starttls, tls, none", s.TLS)
+	}
+}
+
+// isLoopbackHost reports whether host is localhost or a loopback IP.
+func isLoopbackHost(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
 func validLogLevel(level string) bool {
 	switch strings.ToLower(level) {
 	case "debug", "info", "warn", "error":
@@ -230,11 +274,7 @@ func validIssuerURL(s string) error {
 	case "https":
 		return nil
 	case "http":
-		host := u.Hostname()
-		if host == "localhost" {
-			return nil
-		}
-		if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+		if isLoopbackHost(u.Hostname()) {
 			return nil
 		}
 		return fmt.Errorf("issuer %q must use https (http is allowed only for loopback hosts)", s)
