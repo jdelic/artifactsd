@@ -266,8 +266,7 @@ const (
 	SMTPStartTLS SMTPTLSMode = "starttls"
 	// SMTPImplicitTLS connects over TLS from the first byte (usually port 465).
 	SMTPImplicitTLS SMTPTLSMode = "tls"
-	// SMTPNoTLS sends in plaintext. Credentials are refused unless the host
-	// is a loopback address (e.g. a local relay).
+	// SMTPNoTLS sends in plaintext, credentials included.
 	SMTPNoTLS SMTPTLSMode = "none"
 )
 

@@ -197,7 +197,8 @@ Env-only (credentials). Used for upload-link notifications
 | Transport | `ARTIFACTSD_SMTP_TLS` | `starttls` \| `tls` \| `none` |
 
 `starttls` requires the server to offer STARTTLS (no cleartext fallback).
-`none` with credentials is a startup error unless the host is loopback. Any
+`none` sends everything in plaintext, credentials included: the admin's
+choice, not second-guessed (no loopback-only restriction). Any
 `SMTP_*` setting without a host is also a startup error, so a typo in the host
 variable does not silently disable mail.
 

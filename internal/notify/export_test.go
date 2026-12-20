@@ -12,3 +12,7 @@ func NewDispatcherForTest(sender Sender, pending, active int) *Dispatcher {
 	d.active = make(chan struct{}, active)
 	return d
 }
+
+// SetDialAddr makes m connect to addr while still naming cfg.Host to the
+// server, so tests can stand in for a remote host (tests only).
+func (m *Mailer) SetDialAddr(addr string) { m.dialAddr = addr }

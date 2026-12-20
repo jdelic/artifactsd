@@ -211,11 +211,7 @@ func (c *Config) validateSMTP(add func(string, ...any)) {
 		add("ARTIFACTSD_SMTP_USERNAME and ARTIFACTSD_SMTP_PASSWORD must be set together")
 	}
 	switch s.TLS {
-	case SMTPStartTLS, SMTPImplicitTLS:
-	case SMTPNoTLS:
-		if s.Username != "" && !isLoopbackHost(s.Host) {
-			add("ARTIFACTSD_SMTP_TLS=none sends credentials in cleartext; it is allowed with a username only for a loopback host")
-		}
+	case SMTPStartTLS, SMTPImplicitTLS, SMTPNoTLS:
 	default:
 		add("ARTIFACTSD_SMTP_TLS %q must be one of starttls, tls, none", s.TLS)
 	}

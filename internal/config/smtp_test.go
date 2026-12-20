@@ -36,12 +36,12 @@ func TestSMTP(t *testing.T) {
 	}
 
 	c, err = load(map[string]string{
-		"ARTIFACTSD_SMTP_HOST": "127.0.0.1", "ARTIFACTSD_SMTP_PORT": "2525",
+		"ARTIFACTSD_SMTP_HOST": "mail.example.com", "ARTIFACTSD_SMTP_PORT": "2525",
 		"ARTIFACTSD_SMTP_FROM": "a@example.com", "ARTIFACTSD_SMTP_TLS": "none",
 		"ARTIFACTSD_SMTP_USERNAME": "u", "ARTIFACTSD_SMTP_PASSWORD": "p",
 	})
 	if err != nil {
-		t.Fatalf("cleartext credentials to a loopback relay: %v", err)
+		t.Fatalf("plaintext with credentials: %v", err)
 	}
 	if c.SMTP.Port != 2525 || c.SMTP.TLS != SMTPNoTLS {
 		t.Errorf("overrides: %+v", c.SMTP)
@@ -83,10 +83,6 @@ func TestSMTP(t *testing.T) {
 		{"unknown tls mode", map[string]string{
 			"ARTIFACTSD_SMTP_HOST": "mail.example.com", "ARTIFACTSD_SMTP_FROM": "a@example.com", "ARTIFACTSD_SMTP_TLS": "ssl",
 		}, "starttls, tls, none"},
-		{"cleartext credentials to a remote host", map[string]string{
-			"ARTIFACTSD_SMTP_HOST": "mail.example.com", "ARTIFACTSD_SMTP_FROM": "a@example.com", "ARTIFACTSD_SMTP_TLS": "none",
-			"ARTIFACTSD_SMTP_USERNAME": "u", "ARTIFACTSD_SMTP_PASSWORD": "p",
-		}, "cleartext"},
 	}
 	for _, tc := range bad {
 		if _, err := load(tc.env); err == nil || !strings.Contains(err.Error(), tc.want) {

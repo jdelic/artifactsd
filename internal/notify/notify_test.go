@@ -5,6 +5,7 @@ import (
 	"io"
 	"mime"
 	"mime/quotedprintable"
+	"net"
 	"net/mail"
 	"strings"
 	"sync"
@@ -75,6 +76,23 @@ func TestMailer_PlainDelivery(t *testing.T) {
 	}
 	if decoded != body {
 		t.Errorf("body = %q, want %q", decoded, body)
+	}
+}
+
+// Plaintext mode sends credentials in the clear to whatever host is
+// configured: the admin chose it, artifactsd does not second-guess it.
+func TestMailer_PlaintextAuthToRemoteHost(t *testing.T) {
+	srv := smtptest.New(t, smtptest.Options{Username: "u", Password: "p"})
+	m := notify.NewMailer(config.SMTP{
+		Host: "mail.example.com", Port: srv.Port, From: "artifacts@example.com",
+		Username: "u", Password: "p", TLS: config.SMTPNoTLS,
+	}, "artifacts.example.com")
+	m.SetDialAddr(net.JoinHostPort(srv.Host, srv.PortString()))
+	if err := send(t, m, &notify.Message{To: []string{"a@example.com"}, Subject: "s", Body: "b"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := srv.Wait(t, 5*time.Second); got.TLS || got.AuthUser != "u" {
+		t.Errorf("TLS=%v AuthUser=%q, want plaintext and authenticated", got.TLS, got.AuthUser)
 	}
 }
 

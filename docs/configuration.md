@@ -318,9 +318,8 @@ Three connection types are supported, chosen with `ARTIFACTSD_SMTP_TLS`:
 - `starttls`: connect in plaintext, then upgrade with `STARTTLS` before
   anything else is sent. The upgrade is **required**: a server that does not
   offer it gets nothing, and there is no silent fallback to plaintext.
-- `none`: plaintext throughout. Username and password are refused at startup
-  unless the host is a loopback address, so credentials never cross the
-  network in the clear; unauthenticated plaintext to any host is fine.
+- `none`: plaintext throughout, including the username and password if set.
+  Only use credentials with it on a network you trust.
 
 The connection type and the port are independent: any type works on any
 port. `ARTIFACTSD_SMTP_PORT` only needs setting when the server does not use
@@ -335,7 +334,7 @@ ARTIFACTSD_SMTP_TLS=tls
 ARTIFACTSD_SMTP_HOST=smtp.example.com
 ARTIFACTSD_SMTP_TLS=starttls
 
-# Plaintext to an internal relay on port 587, no credentials
+# Plaintext to an internal relay on port 587
 ARTIFACTSD_SMTP_HOST=relay.internal
 ARTIFACTSD_SMTP_TLS=none
 ARTIFACTSD_SMTP_PORT=587

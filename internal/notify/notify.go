@@ -42,7 +42,9 @@ type Mailer struct {
 	heloName string
 	// rootCAs verifies the server certificate; nil uses the system roots.
 	rootCAs *x509.CertPool
-	now     func() time.Time
+	// dialAddr, when set, replaces host:port for the TCP connection (tests).
+	dialAddr string
+	now      func() time.Time
 }
 
 // NewMailer returns a Mailer for cfg, which must be enabled and validated.
@@ -96,9 +98,7 @@ func (m *Mailer) Send(ctx context.Context, msg *Message) error {
 		}
 	}
 	if m.cfg.Username != "" {
-		// PlainAuth itself refuses to send credentials without TLS unless the
-		// host is loopback, matching config validation.
-		if err := c.Auth(smtp.PlainAuth("", m.cfg.Username, m.cfg.Password, m.cfg.Host)); err != nil {
+		if err := c.Auth(plainAuth{user: m.cfg.Username, pass: m.cfg.Password}); err != nil {
 			return fmt.Errorf("notify: smtp AUTH: %w", err)
 		}
 	}
@@ -124,8 +124,27 @@ func (m *Mailer) Send(ctx context.Context, msg *Message) error {
 	return c.Quit()
 }
 
+// plainAuth is AUTH PLAIN (RFC 4616). Unlike smtp.PlainAuth it sends the
+// credentials whatever the transport: with ARTIFACTSD_SMTP_TLS=none the admin
+// chose plaintext, and that is what they get.
+type plainAuth struct{ user, pass string }
+
+func (a plainAuth) Start(*smtp.ServerInfo) (proto string, toServer []byte, err error) {
+	return "PLAIN", []byte("\x00" + a.user + "\x00" + a.pass), nil
+}
+
+func (plainAuth) Next(_ []byte, more bool) ([]byte, error) {
+	if more {
+		return nil, errors.New("unexpected server challenge")
+	}
+	return nil, nil
+}
+
 func (m *Mailer) dial(ctx context.Context) (net.Conn, error) {
 	addr := net.JoinHostPort(m.cfg.Host, strconv.Itoa(m.cfg.Port))
+	if m.dialAddr != "" {
+		addr = m.dialAddr
+	}
 	d := &net.Dialer{Timeout: 30 * time.Second}
 	if m.cfg.TLS == config.SMTPImplicitTLS {
 		td := &tls.Dialer{NetDialer: d, Config: m.tlsConfig()}
