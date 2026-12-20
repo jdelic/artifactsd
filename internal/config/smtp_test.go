@@ -47,6 +47,20 @@ func TestSMTP(t *testing.T) {
 		t.Errorf("overrides: %+v", c.SMTP)
 	}
 
+	// Without an explicit port, each transport gets its conventional one.
+	for mode, want := range map[string]int{"starttls": 587, "STARTTLS": 587, "tls": 465, "none": 25} {
+		c, err = load(map[string]string{
+			"ARTIFACTSD_SMTP_HOST": "127.0.0.1", "ARTIFACTSD_SMTP_FROM": "a@example.com",
+			"ARTIFACTSD_SMTP_TLS": mode,
+		})
+		if err != nil {
+			t.Fatalf("mode %s: %v", mode, err)
+		}
+		if c.SMTP.Port != want {
+			t.Errorf("mode %s: default port %d, want %d", mode, c.SMTP.Port, want)
+		}
+	}
+
 	bad := []struct {
 		name string
 		env  map[string]string

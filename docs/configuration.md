@@ -307,18 +307,18 @@ All settings are env-only, like the other credentials.
 | Setting | Env | Default |
 |---------|-----|---------|
 | SMTP server host (bare host or IP) | `ARTIFACTSD_SMTP_HOST` | (unset → notifications off) |
-| SMTP port | `ARTIFACTSD_SMTP_PORT` | `587` |
+| SMTP port | `ARTIFACTSD_SMTP_PORT` | by transport: `587` (`starttls`), `465` (`tls`), `25` (`none`) |
 | Sender address (envelope and `From:`) | `ARTIFACTSD_SMTP_FROM` | (required with a host) |
 | Username / password (AUTH PLAIN) | `ARTIFACTSD_SMTP_USERNAME` / `ARTIFACTSD_SMTP_PASSWORD` | (none; set both or neither) |
 | Transport security | `ARTIFACTSD_SMTP_TLS` | `starttls` |
 
 `ARTIFACTSD_SMTP_TLS` is one of:
 
-- `starttls` (default, submission port 587): connect in plaintext and
+- `starttls` (default; default port 587): connect in plaintext and
   **require** `STARTTLS` before anything else is sent. A server that does not
   offer it gets nothing; there is no silent fallback to cleartext.
-- `tls` (port 465): TLS from the first byte.
-- `none`: plaintext, for a local relay. Credentials are refused at startup
+- `tls` (default port 465, "SMTPS"): TLS from the first byte.
+- `none` (default port 25): plaintext, for a local relay. Credentials are refused at startup
   unless the host is a loopback address.
 
 The server certificate is verified against the system roots. Delivery is
