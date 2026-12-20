@@ -307,19 +307,39 @@ All settings are env-only, like the other credentials.
 | Setting | Env | Default |
 |---------|-----|---------|
 | SMTP server host (bare host or IP) | `ARTIFACTSD_SMTP_HOST` | (unset → notifications off) |
-| SMTP port | `ARTIFACTSD_SMTP_PORT` | by transport: `587` (`starttls`), `465` (`tls`), `25` (`none`) |
+| Connection security: `tls`, `starttls` or `none` | `ARTIFACTSD_SMTP_TLS` | `starttls` |
+| SMTP port | `ARTIFACTSD_SMTP_PORT` | `465` for `tls`, `587` for `starttls`, `25` for `none` |
 | Sender address (envelope and `From:`) | `ARTIFACTSD_SMTP_FROM` | (required with a host) |
 | Username / password (AUTH PLAIN) | `ARTIFACTSD_SMTP_USERNAME` / `ARTIFACTSD_SMTP_PASSWORD` | (none; set both or neither) |
-| Transport security | `ARTIFACTSD_SMTP_TLS` | `starttls` |
 
-`ARTIFACTSD_SMTP_TLS` is one of:
+Three connection types are supported, chosen with `ARTIFACTSD_SMTP_TLS`:
 
-- `starttls` (default; default port 587): connect in plaintext and
-  **require** `STARTTLS` before anything else is sent. A server that does not
-  offer it gets nothing; there is no silent fallback to cleartext.
-- `tls` (default port 465, "SMTPS"): TLS from the first byte.
-- `none` (default port 25): plaintext, for a local relay. Credentials are refused at startup
-  unless the host is a loopback address.
+- `tls`: SSL/TLS from the first byte ("SMTPS", usually port 465).
+- `starttls`: connect in plaintext, then upgrade with `STARTTLS` before
+  anything else is sent. The upgrade is **required**: a server that does not
+  offer it gets nothing, and there is no silent fallback to plaintext.
+- `none`: plaintext throughout. Username and password are refused at startup
+  unless the host is a loopback address, so credentials never cross the
+  network in the clear; unauthenticated plaintext to any host is fine.
+
+The connection type and the port are independent: any type works on any
+port. `ARTIFACTSD_SMTP_PORT` only needs setting when the server does not use
+the usual port for its type. Examples:
+
+```sh
+# SSL on port 465
+ARTIFACTSD_SMTP_HOST=smtp.example.com
+ARTIFACTSD_SMTP_TLS=tls
+
+# STARTTLS on the submission port 587
+ARTIFACTSD_SMTP_HOST=smtp.example.com
+ARTIFACTSD_SMTP_TLS=starttls
+
+# Plaintext to an internal relay on port 587, no credentials
+ARTIFACTSD_SMTP_HOST=relay.internal
+ARTIFACTSD_SMTP_TLS=none
+ARTIFACTSD_SMTP_PORT=587
+```
 
 The server certificate is verified against the system roots. Delivery is
 best effort and asynchronous: an upload never waits for the mail server,

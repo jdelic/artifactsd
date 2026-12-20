@@ -262,9 +262,9 @@ type SMTPTLSMode string
 
 const (
 	// SMTPStartTLS connects in plaintext and requires the server to upgrade
-	// with STARTTLS before anything else is sent (submission, port 587).
+	// with STARTTLS before anything else is sent (usually port 587).
 	SMTPStartTLS SMTPTLSMode = "starttls"
-	// SMTPImplicitTLS connects over TLS from the first byte (port 465).
+	// SMTPImplicitTLS connects over TLS from the first byte (usually port 465).
 	SMTPImplicitTLS SMTPTLSMode = "tls"
 	// SMTPNoTLS sends in plaintext. Credentials are refused unless the host
 	// is a loopback address (e.g. a local relay).

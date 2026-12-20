@@ -191,7 +191,7 @@ Env-only (credentials). Used for upload-link notifications
 | Concern | Env | Default |
 |---------|-----|---------|
 | Host (bare host/IP) | `ARTIFACTSD_SMTP_HOST` | (unset) |
-| Port | `ARTIFACTSD_SMTP_PORT` | 587 / 465 / 25 for starttls / tls / none |
+| Port | `ARTIFACTSD_SMTP_PORT` | 465 / 587 / 25 for tls / starttls / none (default only; any type works on any port) |
 | Sender | `ARTIFACTSD_SMTP_FROM` | (required with host) |
 | Credentials | `ARTIFACTSD_SMTP_USERNAME` / `..._PASSWORD` | (both or neither) |
 | Transport | `ARTIFACTSD_SMTP_TLS` | `starttls` \| `tls` \| `none` |
