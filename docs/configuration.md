@@ -296,6 +296,56 @@ address rather than the proxy's. The janitor reaps expired objects and
 abandoned upload sessions every `JANITOR_INTERVAL`, `JANITOR_BATCH_SIZE` rows at
 a time; trigger a pass on demand with `artifactctl maintenance cleanup`.
 
+## Email notifications (SMTP)
+
+Upload links can email a list of addresses whenever an upload through them
+completes. That needs an outgoing mail server; without
+`ARTIFACTSD_SMTP_HOST` the feature is off, the admin UI shows the notification
+field disabled with a note, and the API refuses `notify_emails` with `400`.
+All settings are env-only, like the other credentials.
+
+| Setting | Env | Default |
+|---------|-----|---------|
+| SMTP server host (bare host or IP) | `ARTIFACTSD_SMTP_HOST` | (unset → notifications off) |
+| Connection security: `tls`, `starttls` or `none` | `ARTIFACTSD_SMTP_TLS` | `starttls` |
+| SMTP port | `ARTIFACTSD_SMTP_PORT` | `465` for `tls`, `587` for `starttls`, `25` for `none` |
+| Sender address (envelope and `From:`) | `ARTIFACTSD_SMTP_FROM` | (required with a host) |
+| Username / password (AUTH PLAIN) | `ARTIFACTSD_SMTP_USERNAME` / `ARTIFACTSD_SMTP_PASSWORD` | (none; set both or neither) |
+
+Three connection types are supported, chosen with `ARTIFACTSD_SMTP_TLS`:
+
+- `tls`: SSL/TLS from the first byte ("SMTPS", usually port 465).
+- `starttls`: connect in plaintext, then upgrade with `STARTTLS` before
+  anything else is sent. The upgrade is **required**: a server that does not
+  offer it gets nothing, and there is no silent fallback to plaintext.
+- `none`: plaintext throughout, including the username and password if set.
+  Only use credentials with it on a network you trust.
+
+The connection type and the port are independent: any type works on any
+port. `ARTIFACTSD_SMTP_PORT` only needs setting when the server does not use
+the usual port for its type. Examples:
+
+```sh
+# SSL on port 465
+ARTIFACTSD_SMTP_HOST=smtp.example.com
+ARTIFACTSD_SMTP_TLS=tls
+
+# STARTTLS on the submission port 587
+ARTIFACTSD_SMTP_HOST=smtp.example.com
+ARTIFACTSD_SMTP_TLS=starttls
+
+# Plaintext to an internal relay on port 587
+ARTIFACTSD_SMTP_HOST=relay.internal
+ARTIFACTSD_SMTP_TLS=none
+ARTIFACTSD_SMTP_PORT=587
+```
+
+The server certificate is verified against the system roots. Delivery is
+best effort and asynchronous: an upload never waits for the mail server,
+failures are logged (`notify: sending email failed`) and not retried, and up to
+64 messages are queued, beyond which new ones are dropped with a warning.
+Messages still queued at shutdown are lost.
+
 ## Logging
 
 - **Access logs → stdout**, structured, one event per request.

@@ -4,13 +4,14 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 )
 
 const uploadRequestCols = `id, request_id, collection_id, target_folder, label, description,
 	file_metadata, allow_uploader_access, single_use, use_submission_folders,
 	max_files, max_file_size, files_uploaded, status, created_at, expires_at, revoked_at, last_used_at,
-	allow_overwrite`
+	allow_overwrite, notify_emails`
 
 func scanUploadRequest(row interface{ Scan(...any) error }) (*UploadRequest, error) {
 	var (
@@ -24,6 +25,7 @@ func scanUploadRequest(row interface{ Scan(...any) error }) (*UploadRequest, err
 		expires     sql.NullString
 		revoked     sql.NullString
 		lastUsed    sql.NullString
+		notify      string
 	)
 	if err := row.Scan(
 		&ur.ID, &ur.RequestID, &ur.CollectionID, &ur.TargetFolder,
@@ -31,10 +33,11 @@ func scanUploadRequest(row interface{ Scan(...any) error }) (*UploadRequest, err
 		&ur.AllowUploaderAccess, &ur.SingleUse, &ur.UseSubmissionFolders,
 		&maxFiles, &maxFileSize, &ur.FilesUploaded,
 		&ur.Status, &created, &expires, &revoked, &lastUsed,
-		&ur.AllowOverwrite,
+		&ur.AllowOverwrite, &notify,
 	); err != nil {
 		return nil, err
 	}
+	ur.NotifyEmails = splitEmails(notify)
 	ur.FileMetadata = []byte(meta)
 	if label.Valid {
 		ur.Label = &label.String
@@ -76,14 +79,14 @@ func (s *Store) CreateUploadRequest(ctx context.Context, ur *UploadRequest) erro
 			(request_id, collection_id, target_folder, label, description, file_metadata,
 			 allow_uploader_access, single_use, use_submission_folders,
 			 max_files, max_file_size, files_uploaded, status, created_at, expires_at,
-			 allow_overwrite)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
+			 allow_overwrite, notify_emails)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`,
 		ur.RequestID, ur.CollectionID, ur.TargetFolder,
 		ur.Label, ur.Description, defaultJSON(ur.FileMetadata),
 		boolToInt(ur.AllowUploaderAccess), boolToInt(ur.SingleUse), boolToInt(ur.UseSubmissionFolders),
 		ur.MaxFiles, ur.MaxFileSize,
 		ur.Status, fmtTime(ur.CreatedAt), fmtTimePtr(ur.ExpiresAt),
-		boolToInt(ur.AllowOverwrite),
+		boolToInt(ur.AllowOverwrite), strings.Join(ur.NotifyEmails, ","),
 	)
 	if err != nil {
 		return err
@@ -146,15 +149,17 @@ func (s *Store) ListUploadRequests(ctx context.Context, collectionID *int64) ([]
 }
 
 // UpdateUploadRequest saves mutable fields of an upload request (label,
-// description, status, expires_at).
+// description, status, expires_at, notify_emails).
 func (s *Store) UpdateUploadRequest(ctx context.Context, ur *UploadRequest) error {
 	res, err := s.db.sql.ExecContext(
 		ctx,
 		`UPDATE upload_requests
-		 SET label = ?, description = ?, status = ?, expires_at = ?, revoked_at = ?
+		 SET label = ?, description = ?, status = ?, expires_at = ?, revoked_at = ?,
+		     notify_emails = ?
 		 WHERE request_id = ?`,
 		ur.Label, ur.Description, ur.Status,
 		fmtTimePtr(ur.ExpiresAt), fmtTimePtr(ur.RevokedAt),
+		strings.Join(ur.NotifyEmails, ","),
 		ur.RequestID,
 	)
 	if err != nil {
@@ -398,3 +403,12 @@ func (e *FileExistsError) Error() string {
 
 // Is makes errors.Is(err, ErrUploadRequestFileExists) match.
 func (e *FileExistsError) Is(target error) bool { return target == ErrUploadRequestFileExists }
+
+// splitEmails parses the stored comma-separated notify_emails column; the
+// addresses were validated before they were stored.
+func splitEmails(s string) []string {
+	if s == "" {
+		return nil
+	}
+	return strings.Split(s, ",")
+}

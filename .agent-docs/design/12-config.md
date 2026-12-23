@@ -183,6 +183,25 @@ default; an explicit per-object expiry always wins over it (artifactsd-8yy).
 | Last-access throttle | `ARTIFACTSD_ACCESS_UPDATE_THROTTLE` | `60s` |
 | Upload session TTL | `ARTIFACTSD_UPLOAD_TTL` | `1h` |
 
+## 4a. Outgoing mail (SMTP, artifactsd-7s2)
+
+Env-only (credentials). Used for upload-link notifications
+([15 §12](15-upload-requests.md)); unset host = feature off.
+
+| Concern | Env | Default |
+|---------|-----|---------|
+| Host (bare host/IP) | `ARTIFACTSD_SMTP_HOST` | (unset) |
+| Port | `ARTIFACTSD_SMTP_PORT` | 465 / 587 / 25 for tls / starttls / none (default only; any type works on any port) |
+| Sender | `ARTIFACTSD_SMTP_FROM` | (required with host) |
+| Credentials | `ARTIFACTSD_SMTP_USERNAME` / `..._PASSWORD` | (both or neither) |
+| Transport | `ARTIFACTSD_SMTP_TLS` | `starttls` \| `tls` \| `none` |
+
+`starttls` requires the server to offer STARTTLS (no cleartext fallback).
+`none` sends everything in plaintext, credentials included: the admin's
+choice, not second-guessed (no loopback-only restriction). Any
+`SMTP_*` setting without a host is also a startup error, so a typo in the host
+variable does not silently disable mail.
+
 ## 5. Logging (decision F5)
 
 - **Access logs → stdout**, structured (one event per request).

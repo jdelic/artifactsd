@@ -29,6 +29,7 @@ type uploadRequestRow struct {
 	FilesUploaded int64
 	CreatedAt     string
 	ExpiresAt     string
+	NotifyEmails  string
 }
 
 // uploadRequestsPanelData backs the "uploadrequests_panel" partial.
@@ -38,6 +39,9 @@ type uploadRequestsPanelData struct {
 	Requests    []uploadRequestRow
 	NewURL      string
 	Error       string
+	// SMTPEnabled gates the notification field: without an SMTP server it is
+	// shown disabled with a note saying why (design/15 §12).
+	SMTPEnabled bool
 }
 
 var uploadRequestsFKeys = []fkey{{"Alt-C", "Create"}, {"Alt-U", "Upload Requests"}, {"Alt-L", "Logout"}}
@@ -125,6 +129,16 @@ func (h *Handler) createUploadRequest(w http.ResponseWriter, r *http.Request) {
 	if r.FormValue("allow_overwrite") == "on" {
 		ur.AllowOverwrite = true
 	}
+	notifyEmails, err := uploadrequest.ParseNotifyEmails(r.FormValue("notify_emails"))
+	if err != nil {
+		h.renderUploadRequestsPanel(w, r, "", err.Error())
+		return
+	}
+	if len(notifyEmails) > 0 && !h.cfg.SMTP.Enabled() {
+		h.renderUploadRequestsPanel(w, r, "", uploadrequest.ErrNotifyNeedsSMTP.Error())
+		return
+	}
+	ur.NotifyEmails = notifyEmails
 	if v := strings.TrimSpace(r.FormValue("max_files")); v != "" {
 		n, err := strconv.ParseInt(v, 10, 64)
 		if err != nil || n < 1 {
@@ -258,6 +272,7 @@ func (h *Handler) loadUploadRequestsPanel(r *http.Request, newURL, errMsg string
 			SingleUse:     ur.SingleUse,
 			FilesUploaded: ur.FilesUploaded,
 			CreatedAt:     ur.CreatedAt.UTC().Format("2006-01-02 15:04"),
+			NotifyEmails:  strings.Join(ur.NotifyEmails, ", "),
 		}
 		if ur.Label != nil {
 			row.Label = *ur.Label
@@ -274,6 +289,7 @@ func (h *Handler) loadUploadRequestsPanel(r *http.Request, newURL, errMsg string
 		Requests:    rows,
 		NewURL:      newURL,
 		Error:       errMsg,
+		SMTPEnabled: h.cfg.SMTP.Enabled(),
 	}, nil
 }
 

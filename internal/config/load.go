@@ -134,6 +134,12 @@ func Load(args []string, getenv Getenv, out io.Writer) (*Config, error) {
 		Token: getenv("ARTIFACTSD_BOOTSTRAP_TOKEN"),
 	}
 
+	smtp, err := loadSMTP(getenv)
+	if err != nil {
+		return nil, err
+	}
+	c.SMTP = smtp
+
 	return c, nil
 }
 
@@ -204,6 +210,38 @@ func loadLimits(getenv Getenv) (Limits, error) {
 		return lim, fmt.Errorf("invalid limit configuration: %s", strings.Join(errs, "; "))
 	}
 	return lim, nil
+}
+
+// loadSMTP reads the outgoing mail server settings: env-only, as they carry
+// credentials (design/12 §2).
+func loadSMTP(getenv Getenv) (SMTP, error) {
+	mode := SMTPTLSMode(strings.ToLower(envStr(getenv, "ARTIFACTSD_SMTP_TLS", string(SMTPStartTLS))))
+	port, err := envInt(getenv, "ARTIFACTSD_SMTP_PORT", defaultSMTPPort(mode))
+	if err != nil {
+		return SMTP{}, err
+	}
+	return SMTP{
+		Host:     strings.TrimSpace(getenv("ARTIFACTSD_SMTP_HOST")),
+		Port:     port,
+		Username: getenv("ARTIFACTSD_SMTP_USERNAME"),
+		Password: getenv("ARTIFACTSD_SMTP_PASSWORD"),
+		From:     strings.TrimSpace(getenv("ARTIFACTSD_SMTP_FROM")),
+		TLS:      mode,
+	}, nil
+}
+
+// defaultSMTPPort is the conventional port for a transport: 465 for implicit
+// TLS, 25 for a plaintext relay, 587 (submission) for STARTTLS. An unknown
+// mode gets 587; validation rejects it anyway.
+func defaultSMTPPort(mode SMTPTLSMode) int {
+	switch mode {
+	case SMTPImplicitTLS:
+		return 465
+	case SMTPNoTLS:
+		return 25
+	default:
+		return 587
+	}
 }
 
 // --- env helpers -----------------------------------------------------------

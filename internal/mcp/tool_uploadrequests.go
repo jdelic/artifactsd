@@ -23,6 +23,7 @@ type CreateUploadRequestIn struct {
 	UseSubmissionFolders bool           `json:"use_submission_folders,omitempty" jsonschema:"Store each submission in its own sub-folder named by submission_id"`
 	AllowUploaderAccess  bool           `json:"allow_uploader_access,omitempty" jsonschema:"Return file URLs to the uploader; requires file_metadata.access.visibility public or unlisted"`
 	AllowOverwrite       bool           `json:"allow_overwrite,omitempty" jsonschema:"Let the link replace files it uploaded itself (never other files). Default false: a name that already exists is refused with 409. Any holder of the link can replace another holder's file, so prefer use_submission_folders for shared links"`
+	NotifyEmails         []string       `json:"notify_emails,omitempty" jsonschema:"Email addresses notified each time an upload through the link completes; the email lists the files and links those reachable by URL. Requires SMTP on the server"`
 	MaxFiles             int64          `json:"max_files,omitempty" jsonschema:"Maximum total files that may be uploaded; 0 = unlimited"`
 	MaxFileSizeBytes     int64          `json:"max_file_size_bytes,omitempty" jsonschema:"Per-file size limit in bytes; 0 = server default"`
 	ExpiresIn            string         `json:"expires_in,omitempty" jsonschema:"Duration like 24h, 7d, or 2w; the link never expires if omitted"`
@@ -48,6 +49,7 @@ func (s *Server) createUploadRequest(ctx context.Context, _ *gosdk.CallToolReque
 		UseSubmissionFolders: in.UseSubmissionFolders,
 		AllowUploaderAccess:  in.AllowUploaderAccess,
 		AllowOverwrite:       in.AllowOverwrite,
+		NotifyEmails:         in.NotifyEmails,
 	}
 	if in.Label != "" {
 		req.Label = &in.Label
@@ -134,14 +136,15 @@ type GetUploadRequestIn struct {
 
 // GetUploadRequestOut is the output of artifact_get_upload_request.
 type GetUploadRequestOut struct {
-	RequestID     string  `json:"request_id"`
-	URL           string  `json:"url"`
-	Collection    string  `json:"collection"`
-	Status        string  `json:"status"`
-	Label         *string `json:"label,omitempty"`
-	SingleUse     bool    `json:"single_use"`
-	FilesUploaded int64   `json:"files_uploaded"`
-	ExpiresAt     *string `json:"expires_at,omitempty"`
+	RequestID     string   `json:"request_id"`
+	URL           string   `json:"url"`
+	Collection    string   `json:"collection"`
+	Status        string   `json:"status"`
+	Label         *string  `json:"label,omitempty"`
+	SingleUse     bool     `json:"single_use"`
+	NotifyEmails  []string `json:"notify_emails,omitempty"`
+	FilesUploaded int64    `json:"files_uploaded"`
+	ExpiresAt     *string  `json:"expires_at,omitempty"`
 }
 
 func (s *Server) getUploadRequest(ctx context.Context, _ *gosdk.CallToolRequest, in *GetUploadRequestIn) (*gosdk.CallToolResult, GetUploadRequestOut, error) {
@@ -159,6 +162,7 @@ func (s *Server) getUploadRequest(ctx context.Context, _ *gosdk.CallToolRequest,
 		Status:        ur.Status,
 		Label:         ur.Label,
 		SingleUse:     ur.SingleUse,
+		NotifyEmails:  ur.NotifyEmails,
 		FilesUploaded: ur.FilesUploaded,
 		ExpiresAt:     ur.ExpiresAt,
 	}, nil

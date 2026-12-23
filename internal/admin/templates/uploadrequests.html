@@ -28,6 +28,14 @@
         </select>
       </label>
       <span class="nc-warn">Public: anyone with the link can publish content on this site. Prefer private or unlisted.</span>
+      {{if .SMTPEnabled}}
+      <label>Notify emails {{template "nc_info" "Comma-separated addresses that get an email each time an upload through this link completes. The email lists the uploaded files, with a link to each file that can be opened by URL (public or unlisted, or protected with credentials configured). Private files are listed without a link."}}
+        <input type="text" name="notify_emails" placeholder="alice@example.com, bob@example.com (optional)"></label>
+      {{else}}
+      <label>Notify emails
+        <input type="text" name="notify_emails" placeholder="alice@example.com, bob@example.com" disabled aria-describedby="notify-off"></label>
+      <p id="notify-off" class="nc-help">Email notifications are unavailable: no SMTP server is configured. Set ARTIFACTSD_SMTP_HOST and ARTIFACTSD_SMTP_FROM (see the configuration docs) to enable them.</p>
+      {{end}}
       <label class="nc-scope"><input type="checkbox" name="single_use" value="on"> Single-use (auto-close after first upload)</label>
       <label class="nc-scope"><input type="checkbox" name="use_submission_folders" value="on"> Submission folders (each upload batch in its own subfolder)</label>
       <label class="nc-scope"><input type="checkbox" name="allow_uploader_access" value="on"> Show file URLs to uploaders (public/unlisted files only)</label>
@@ -39,7 +47,7 @@
   </div>
   <div class="nc-panel" data-label="Upload request links">
     <table class="nc-table">
-      <tr><th>Collection</th><th>Link URL</th><th>Label</th><th>Folder</th><th>Status</th><th>Uploaded</th><th>Expires</th><th></th></tr>
+      <tr><th>Collection</th><th>Link URL</th><th>Label</th><th>Folder</th><th>Status</th><th>Uploaded</th><th>Expires</th><th>Notify</th><th></th></tr>
       {{range .Requests}}
       <tr>
         <td>{{.Collection}}</td>
@@ -49,6 +57,7 @@
         <td>{{.Status}}</td>
         <td>{{.FilesUploaded}}</td>
         <td>{{if .ExpiresAt}}{{.ExpiresAt}}{{else}}—{{end}}</td>
+        <td>{{if .NotifyEmails}}{{.NotifyEmails}}{{else}}—{{end}}</td>
         <td>
           {{if eq .Status "active"}}
           <form class="nc-inline-form" hx-post="{{$.AdminPath}}/upload-requests/{{.RequestID}}/revoke"
@@ -59,7 +68,7 @@
         </td>
       </tr>
       {{else}}
-      <tr><td colspan="8">No upload request links yet.</td></tr>
+      <tr><td colspan="9">No upload request links yet.</td></tr>
       {{end}}
     </table>
   </div>

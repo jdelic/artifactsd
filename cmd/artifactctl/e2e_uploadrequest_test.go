@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jdelic/artifactsd/internal/testserver"
 	"github.com/jdelic/artifactsd/pkg/apiclient"
 )
 
@@ -64,5 +65,46 @@ func TestE2E_UploadRequestLifecycle(t *testing.T) {
 	}
 	if ur.Status != "revoked" {
 		t.Errorf("status = %q, want revoked", ur.Status)
+	}
+}
+
+// TestE2E_UploadRequestNotify: --notify sends the list to the server, which
+// validates it, and show prints it. Without SMTP the server refuses.
+func TestE2E_UploadRequestNotify(t *testing.T) {
+	e := &e2e{t: t, ts: testserver.NewWithEnv(t, map[string]string{
+		"ARTIFACTSD_SMTP_HOST": "mail.example.com",
+		"ARTIFACTSD_SMTP_FROM": "artifacts@example.com",
+	})}
+	if code, _, errOut := e.run("collection", "create", "inbox"); code != exitOK {
+		t.Fatalf("create collection: code=%d err=%s", code, errOut)
+	}
+	code, out, errOut := e.run("--output", "json", "upload-request", "create", "inbox",
+		"--notify", "a@example.com, b@example.com")
+	if code != exitOK {
+		t.Fatalf("create: code=%d err=%s", code, errOut)
+	}
+	var ur apiclient.UploadRequest
+	if err := json.Unmarshal([]byte(out), &ur); err != nil {
+		t.Fatalf("create json: %v (%s)", err, out)
+	}
+	if strings.Join(ur.NotifyEmails, ",") != "a@example.com,b@example.com" {
+		t.Errorf("notify_emails = %q", ur.NotifyEmails)
+	}
+	if code, out, _ := e.run("upload-request", "show", ur.RequestID); code != exitOK ||
+		!strings.Contains(out, "notify:     a@example.com, b@example.com") {
+		t.Errorf("show: code=%d out=%s", code, out)
+	}
+	if code, _, errOut := e.run("upload-request", "create", "inbox", "--notify", "nope"); code == exitOK ||
+		!strings.Contains(errOut, "invalid notification email") {
+		t.Errorf("invalid address: code=%d err=%s", code, errOut)
+	}
+
+	plain := newE2E(t) // no SMTP
+	if code, _, errOut := plain.run("collection", "create", "inbox"); code != exitOK {
+		t.Fatalf("create collection: code=%d err=%s", code, errOut)
+	}
+	if code, _, errOut := plain.run("upload-request", "create", "inbox", "--notify", "a@example.com"); code == exitOK ||
+		!strings.Contains(errOut, "ARTIFACTSD_SMTP_HOST") {
+		t.Errorf("without SMTP: code=%d err=%s", code, errOut)
 	}
 }

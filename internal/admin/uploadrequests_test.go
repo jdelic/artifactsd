@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -141,5 +142,81 @@ func TestCreateUploadRequest_ExpiryPairExclusive(t *testing.T) {
 	}
 	if urs, _ := ha.st.ListUploadRequests(context.Background(), &col.ID); len(urs) != 0 {
 		t.Errorf("requests = %d, want 0 (rejected)", len(urs))
+	}
+}
+
+// postUploadRequest submits the create form and returns the rendered panel.
+func postUploadRequest(t *testing.T, ha *harness, form url.Values) string {
+	t.Helper()
+	id := &session.Identity{Subject: "u1", Email: "admin@example.com", Expiry: time.Now().Add(time.Hour)}
+	r := withIdentity(httptest.NewRequest(http.MethodPost, "/upload-requests",
+		strings.NewReader(form.Encode())), id)
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	rec := httptest.NewRecorder()
+	ha.h.ServeHTTP(rec, r)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("create = %d, body %s", rec.Code, rec.Body.String())
+	}
+	return rec.Body.String()
+}
+
+// TestCreateUploadRequest_NotifyEmails: with SMTP configured the field is
+// enabled, its comma-separated list is validated and stored, and the list
+// shows the recipients.
+func TestCreateUploadRequest_NotifyEmails(t *testing.T) {
+	ha := newHarnessEnv(t, map[string]string{
+		"ARTIFACTSD_SMTP_HOST": "mail.example.com",
+		"ARTIFACTSD_SMTP_FROM": "artifacts@example.com",
+	})
+	col := &store.Collection{Name: "inbox", Metadata: []byte(`{}`)}
+	if err := ha.st.CreateCollection(context.Background(), col); err != nil {
+		t.Fatalf("create collection: %v", err)
+	}
+
+	body := postUploadRequest(t, ha, url.Values{"collection": {"inbox"}, "notify_emails": {"not an email"}})
+	if !strings.Contains(body, "invalid notification email") {
+		t.Errorf("invalid address: want an error, body: %s", body)
+	}
+
+	body = postUploadRequest(t, ha, url.Values{"collection": {"inbox"}, "notify_emails": {"a@example.com, b@example.com"}})
+	if strings.Contains(body, "nc-error") {
+		t.Fatalf("create rendered an error: %s", body)
+	}
+	if strings.Contains(body, "Email notifications are unavailable") ||
+		!regexp.MustCompile(`<input type="text" name="notify_emails"[^>]*>`).MatchString(body) ||
+		regexp.MustCompile(`name="notify_emails"[^>]*disabled`).MatchString(body) {
+		t.Errorf("field must be enabled with SMTP configured: %s", body)
+	}
+	if !strings.Contains(body, "a@example.com, b@example.com") {
+		t.Errorf("list lacks the recipients: %s", body)
+	}
+	urs, err := ha.st.ListUploadRequests(context.Background(), &col.ID)
+	if err != nil || len(urs) != 1 {
+		t.Fatalf("list: %v (%d)", err, len(urs))
+	}
+	if got := strings.Join(urs[0].NotifyEmails, ","); got != "a@example.com,b@example.com" {
+		t.Errorf("stored = %q", got)
+	}
+}
+
+// TestCreateUploadRequest_NotifyDisabledWithoutSMTP: without SMTP the field is
+// disabled with a note naming the missing settings, and a forged submission is
+// refused.
+func TestCreateUploadRequest_NotifyDisabledWithoutSMTP(t *testing.T) {
+	ha := newHarness(t)
+	col := &store.Collection{Name: "inbox", Metadata: []byte(`{}`)}
+	if err := ha.st.CreateCollection(context.Background(), col); err != nil {
+		t.Fatalf("create collection: %v", err)
+	}
+	body := postUploadRequest(t, ha, url.Values{"collection": {"inbox"}, "notify_emails": {"a@example.com"}})
+	if !strings.Contains(body, "ARTIFACTSD_SMTP_HOST") || !strings.Contains(body, "nc-error") {
+		t.Errorf("want a refusal naming the setting: %s", body)
+	}
+	if !regexp.MustCompile(`name="notify_emails"[^>]*disabled`).MatchString(body) ||
+		!strings.Contains(body, "Email notifications are unavailable: no SMTP server is configured") {
+		t.Errorf("field must be disabled with an explanatory note: %s", body)
+	}
+	if urs, _ := ha.st.ListUploadRequests(context.Background(), &col.ID); len(urs) != 0 {
+		t.Errorf("link created despite the refusal")
 	}
 }

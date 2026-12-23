@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -36,6 +37,7 @@ func (a *app) newUploadRequestCreateCmd() *cobra.Command {
 		singleUse            bool
 		useSubmissionFolders bool
 		allowOverwrite       bool
+		notify               string
 		maxFiles             int64
 		maxFileSize          string
 		expiry               expiryFlags
@@ -52,7 +54,11 @@ func (a *app) newUploadRequestCreateCmd() *cobra.Command {
 
 Files uploaded through the link are PRIVATE unless you pass a visibility flag
 (--public, --unlisted, --protected). --allow-uploader-access requires --public
-or --unlisted.`,
+or --unlisted.
+
+--notify emails each listed address when an upload through the link completes,
+with links to files that can be opened by URL. The server needs SMTP
+configured (ARTIFACTSD_SMTP_HOST, ARTIFACTSD_SMTP_FROM).`,
 		Args: exactArgs(1, "<collection>"),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cli, err := a.client()
@@ -67,6 +73,12 @@ or --unlisted.`,
 				SingleUse:            singleUse,
 				UseSubmissionFolders: useSubmissionFolders,
 				AllowOverwrite:       allowOverwrite,
+			}
+			// The server validates the addresses.
+			for _, e := range strings.Split(notify, ",") {
+				if e = strings.TrimSpace(e); e != "" {
+					req.NotifyEmails = append(req.NotifyEmails, e)
+				}
 			}
 			if label != "" {
 				req.Label = &label
@@ -117,6 +129,7 @@ or --unlisted.`,
 	f.BoolVar(&useSubmissionFolders, "use-submission-folders", false, "store each submission in a unique subfolder")
 	f.BoolVar(&allowOverwrite, "allow-overwrite", false,
 		"let the link replace files it uploaded itself (never other files); any holder of the link can then replace another holder's file, so prefer --use-submission-folders for shared links")
+	f.StringVar(&notify, "notify", "", "comma-separated email addresses notified when an upload completes (server needs SMTP)")
 	f.Int64Var(&maxFiles, "max-files", 0, "maximum total files that may be uploaded (0 = unlimited)")
 	f.StringVar(&maxFileSize, "max-file-size", "", "per-file size limit, e.g. 10MB, 500KB")
 	expiry.register(f)
@@ -290,6 +303,9 @@ func (a *app) renderUploadRequest(ur *apiclient.UploadRequest, textMsg string) e
 	}
 	a.printf("single_use: %v\n", ur.SingleUse)
 	a.printf("overwrite:  %v\n", ur.AllowOverwrite)
+	if len(ur.NotifyEmails) > 0 {
+		a.printf("notify:     %s\n", strings.Join(ur.NotifyEmails, ", "))
+	}
 	a.printf("uploaded:   %d files\n", ur.FilesUploaded)
 	if ur.ExpiresAt != nil {
 		a.printf("expires:    %s\n", *ur.ExpiresAt)

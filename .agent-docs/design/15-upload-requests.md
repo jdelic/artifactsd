@@ -62,6 +62,7 @@ CREATE TABLE upload_requests (
     allow_uploader_access BOOLEAN NOT NULL DEFAULT 0, -- show file URLs to uploader on success
     use_submission_folders BOOLEAN NOT NULL DEFAULT 0,-- if true, nest files under {target_folder}/{submission_id}/
     allow_overwrite       BOOLEAN NOT NULL DEFAULT 0, -- (0005) may replace files this link wrote; never others
+    notify_emails         TEXT NOT NULL DEFAULT '',   -- (0009) comma-separated recipients, see §12
     single_use            BOOLEAN NOT NULL DEFAULT 0, -- if true, auto-close after first successful submission
     max_files             INTEGER,                    -- optional cap on total files (across all submitters)
     max_file_size         INTEGER,                    -- optional per-file size override (≤ server max_upload_size)
@@ -231,6 +232,7 @@ GET    /api/v1/upload-requests/{id}/submissions   list submissions (files upload
   "use_submission_folders": true,
   "max_files": 50,
   "max_file_size": 52428800,
+  "notify_emails": ["alice@example.com"],
   "expires_at": "2026-08-01T00:00:00Z"
 }
 ```
@@ -387,3 +389,37 @@ footer pattern from [09 §1](09-admin-ui.md)).
 | Per-link rate limiting | Deferred (file a follow-up task if needed) |
 | `?delete_files=true` cascade on revoke | Deferred |
 | Resumable uploads via request link | Deferred (add Content-Range support later) |
+| Email notifications on submission (§12) | Yes (artifactsd-7s2) |
+
+## 12. Email notifications (artifactsd-7s2)
+
+A link may name up to 20 `notify_emails` (bare addresses, validated and
+deduplicated on create/PATCH; stored comma-separated, migration 0009). After a
+submission **commits**, one email goes to all of them, single- or multi-file
+alike. Rejected requests (410/409/413/400) send nothing.
+
+- **Transport.** `internal/notify`: a `Mailer` over `net/smtp` configured from
+  `ARTIFACTSD_SMTP_*` ([12 §4a](12-config.md)), behind a `Dispatcher` that sends
+  in the background (≤2 concurrent, ≤64 queued, then dropped with a warning;
+  2-minute timeout per message). Best effort: failures are logged, not retried;
+  queued mail is lost on shutdown. The upload response never waits on SMTP.
+- **No SMTP, no feature.** Without `ARTIFACTSD_SMTP_HOST` the dispatcher is not
+  built, the API refuses a non-empty `notify_emails` (400), and the admin UI
+  shows the field disabled with a note naming the missing settings. Clearing the
+  list is always allowed. Links that kept recipients from an earlier SMTP
+  configuration simply send nothing.
+- **Content.** Subject `[artifactsd] N file(s) uploaded via "<label>"` (or
+  `… to <collection>/<folder>` without a label). The plain-text body names the
+  collection, folder, submission ID, time, and each file's sanitized name,
+  path and size. The `/r/{id}` URL is **not** included: it is a capability, and
+  recipients need not hold it.
+- **Links.** A file is linked (`{base_url}/c/{collection}/{path}`) only when the
+  link can work for the recipient: no private collection or ancestor folder,
+  and effective visibility `public`/`unlisted`, or `protected` with effective
+  `access.auth` (the recipient can authenticate). `private`, and `protected`
+  without credentials (served as 404), are listed with the reason instead.
+  This is broader than `allow_uploader_access` (§4), which never links
+  `protected` files: recipients are chosen by the admin, uploaders are not.
+- **Headers.** The subject is RFC 2047-encoded after control characters are
+  replaced, so neither a label nor a filename can inject headers. Messages carry
+  `Auto-Submitted: auto-generated`.

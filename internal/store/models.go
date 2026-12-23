@@ -153,14 +153,17 @@ type UploadRequest struct {
 	// AllowOverwrite lets the link replace files it uploaded itself (never
 	// files from any other writer). Default false (artifactsd-m9e.1).
 	AllowOverwrite bool
-	MaxFiles       *int64
-	MaxFileSize    *int64
-	FilesUploaded  int64
-	Status         string
-	CreatedAt      time.Time
-	ExpiresAt      *time.Time
-	RevokedAt      *time.Time
-	LastUsedAt     *time.Time
+	// NotifyEmails receive an email for every committed submission
+	// (design/15 §12). Empty = no notifications.
+	NotifyEmails  []string
+	MaxFiles      *int64
+	MaxFileSize   *int64
+	FilesUploaded int64
+	Status        string
+	CreatedAt     time.Time
+	ExpiresAt     *time.Time
+	RevokedAt     *time.Time
+	LastUsedAt    *time.Time
 }
 
 // IsActive reports whether the request can accept new uploads.

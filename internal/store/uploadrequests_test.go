@@ -355,3 +355,47 @@ func TestCommitUploadRequestFiles_RejectsExpiredLink(t *testing.T) {
 		t.Errorf("%d submissions recorded for a rejected commit", len(subs))
 	}
 }
+
+func TestUploadRequests_NotifyEmails(t *testing.T) {
+	s, ctx := newStore(t)
+	c := mustCollection(t, s, ctx, "inbox")
+
+	plain := &UploadRequest{RequestID: "urq_notifynone12345", CollectionID: c.ID, FileMetadata: []byte(`{}`)}
+	if err := s.CreateUploadRequest(ctx, plain); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.GetUploadRequest(ctx, plain.RequestID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.NotifyEmails != nil {
+		t.Errorf("NotifyEmails = %q, want none", got.NotifyEmails)
+	}
+
+	ur := &UploadRequest{
+		RequestID: "urq_notifytwo123456", CollectionID: c.ID, FileMetadata: []byte(`{}`),
+		NotifyEmails: []string{"a@example.com", "b@example.com"},
+	}
+	if err := s.CreateUploadRequest(ctx, ur); err != nil {
+		t.Fatal(err)
+	}
+	got, err = s.GetUploadRequest(ctx, ur.RequestID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.NotifyEmails) != 2 || got.NotifyEmails[0] != "a@example.com" || got.NotifyEmails[1] != "b@example.com" {
+		t.Errorf("NotifyEmails = %q", got.NotifyEmails)
+	}
+
+	got.NotifyEmails = nil
+	if err := s.UpdateUploadRequest(ctx, got); err != nil {
+		t.Fatal(err)
+	}
+	got, err = s.GetUploadRequest(ctx, ur.RequestID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.NotifyEmails != nil {
+		t.Errorf("after clearing: NotifyEmails = %q", got.NotifyEmails)
+	}
+}

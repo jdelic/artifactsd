@@ -48,24 +48,28 @@ type Deps struct {
 	// Proxies resolves the client address from trusted-proxy headers; nil
 	// ignores forwarded headers.
 	Proxies *clientip.Resolver
+	// Notifier sends submission emails (design/15 §12); nil when no SMTP
+	// server is configured.
+	Notifier Notifier
 }
 
 // Handler serves /r/{request_id}.
 type Handler struct {
-	store   *store.Store
-	blob    blob.Store
-	cfg     *config.Config
-	audit   *audit.Recorder
-	log     interface{ Error(string, ...any) }
-	baseURL string
-	proxies *clientip.Resolver
+	store    *store.Store
+	blob     blob.Store
+	cfg      *config.Config
+	audit    *audit.Recorder
+	log      interface{ Error(string, ...any) }
+	baseURL  string
+	proxies  *clientip.Resolver
+	notifier Notifier
 }
 
 // New builds the public upload handler.
 func New(d Deps) *Handler { //nolint:gocritic // Deps is built once at construction
 	return &Handler{
 		store: d.Store, blob: d.Blob, cfg: d.Config, audit: d.Audit,
-		log: d.Logger, baseURL: d.BaseURL, proxies: d.Proxies,
+		log: d.Logger, baseURL: d.BaseURL, proxies: d.Proxies, notifier: d.Notifier,
 	}
 }
 
@@ -280,6 +284,7 @@ func (h *Handler) handleUpload(w http.ResponseWriter, r *http.Request) {
 		Actor:  audit.ActorAnonymous + ":" + ip,
 		Target: c.Name + " " + ur.RequestID + " sub:" + submissionID,
 	})
+	h.notifySubmission(ctx, ur, c, submissionID, rc.files, fileMeta)
 
 	type uploadedFile struct {
 		Filename string  `json:"filename"`
