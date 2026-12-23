@@ -91,6 +91,7 @@ func (s *Server) accessLog(next http.Handler) http.Handler {
 				RequestID:  audit.RequestIDFromContext(r.Context()),
 				Method:     r.Method,
 				Path:       r.URL.Path,
+				Query:      r.URL.RawQuery,
 				Status:     rr.status,
 				Bytes:      rr.bytes,
 				DurationMS: float64(time.Since(start).Microseconds()) / 1000.0,

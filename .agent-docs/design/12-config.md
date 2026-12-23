@@ -22,6 +22,7 @@ env for deployment.
 | Trusted proxies (CIDRs/IPs) | `--trusted-proxies` | `ARTIFACTSD_TRUSTED_PROXIES` | (none) |
 | Trust proxy headers (deprecated alias: loopback + private ranges) | `--trust-proxy` | `ARTIFACTSD_TRUST_PROXY` | `false` |
 | Log level | `--log-level` | `ARTIFACTSD_LOG_LEVEL` | `info` |
+| Log full URLs | `--log-full-urls` | `ARTIFACTSD_LOG_FULL_URLS` | `false` |
 
 `ARTIFACTSD_ADMIN_HOST` opts into the hardened **separate-admin-origin**
 topology: the admin UI (and its OIDC login/callback) is served only on that
@@ -207,6 +208,10 @@ variable does not silently disable mail.
 - **Access logs → stdout**, structured (one event per request).
 - **App logs + errors → stderr**, via `log/slog`.
 - `--log-level` / `ARTIFACTSD_LOG_LEVEL` controls stderr verbosity.
+- Capability ids (`shr_`, `upl_`, `urq_`) are shortened in both streams and
+  query strings left out, inside the loggers (`internal/audit/redact.go`) so no
+  call site can forget it. `--log-full-urls` / `ARTIFACTSD_LOG_FULL_URLS` logs
+  both verbatim (artifactsd-9up). The `audit_logs` table keeps full ids.
 - No log files, no DB-backed access log; aggregation is the deployer's job
   (containers/journald capture stdout/stderr).
 

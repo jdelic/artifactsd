@@ -160,7 +160,9 @@ All collection-relative paths pass `cleanPath`:
     logged). Public/unauthenticated reads are **not** audited (they go to the
     stdout access log only); this keeps the audit log a focused
     "who accessed restricted content" trail.
-- No secrets, tokens, or password material ever logged.
+- No secrets, tokens, or password material ever logged. Share and upload link
+  ids are capabilities and are shortened in the logs unless the operator turns
+  on full URL logging ([12 §5](12-config.md)).
 
 ## 8. Other hardening
 

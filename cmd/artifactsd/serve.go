@@ -37,8 +37,11 @@ func runServe(parent context.Context, cfg *config.Config, stderr io.Writer) erro
 // startAndServe is runServe's body; ctx is the shutdown-signal context.
 func startAndServe(ctx context.Context, cfg *config.Config, stderr io.Writer) error {
 	printBanner(stderr, cfg)
-	log := audit.NewAppLogger(stderr, cfg.Server.LogLevel)
-	access := audit.NewAccessLogger(os.Stdout)
+	log := audit.NewAppLogger(stderr, cfg.Server.LogLevel, audit.LogFullURLs(cfg.Server.LogFullURLs))
+	access := audit.NewAccessLogger(os.Stdout).WithFullURLs(cfg.Server.LogFullURLs)
+	if cfg.Server.LogFullURLs {
+		log.Warn("full URL logging is on: the logs contain working share and upload links")
+	}
 
 	db, err := store.OpenInDir(ctx, cfg.Server.DataDir)
 	if err != nil {
