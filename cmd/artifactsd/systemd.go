@@ -362,7 +362,7 @@ func envSkeleton(o *systemdOpts) string {
 		b.WriteString("# keep the in-container defaults (listen :8080, data /data).\n")
 	}
 	b.WriteString("# Seeds an admin-scoped API token on first boot so you have a way in.\n")
-	b.WriteString("# Generate a long random value and drop this line once a real token exists.\n")
-	b.WriteString("#ARTIFACTSD_BOOTSTRAP_TOKEN=change-me\n")
+	b.WriteString("# Uncomment with a random value (openssl rand -hex 32); drop it once a real token exists.\n")
+	b.WriteString("#ARTIFACTSD_BOOTSTRAP_TOKEN=\n")
 	return b.String()
 }

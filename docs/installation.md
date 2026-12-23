@@ -174,7 +174,8 @@ a Consul health check against `/healthz`.
 **Before submitting the job**, configure a `host_volume "artifactsd-data"`
 block on your Nomad client(s) pointing at a directory owned by uid/gid 65532
 (the distroless `nonroot` image's runtime user), then set `ARTIFACTSD_BASE_URL`
-and replace `ARTIFACTSD_BOOTSTRAP_TOKEN` with a real random value.
+and store a random bootstrap token as a Nomad variable, as described at the top
+of the job file.
 
 > **count must stay at 1.** artifactsd uses in-process SQLite; multiple
 > allocations would race on the same database file. For mass distribution,
@@ -183,20 +184,26 @@ and replace `ARTIFACTSD_BOOTSTRAP_TOKEN` with a real random value.
 ## Kubernetes / K3S
 
 [`examples/k8s/artifactsd.yaml`](../examples/k8s/artifactsd.yaml) is a
-single-file manifest containing a Secret, PersistentVolumeClaim, Deployment,
-and ClusterIP Service. It works on any cluster with a default StorageClass
+single-file manifest containing a PersistentVolumeClaim, Deployment, and
+ClusterIP Service. It works on any cluster with a default StorageClass
 (K3S ships `local-path`; managed clouds use their own default).
 
 ```console
-# Generate a real bootstrap token first:
+# Create the Secret with a random bootstrap token, once:
 kubectl create secret generic artifactsd-secrets \
-  --from-literal=bootstrap-token=$(openssl rand -hex 32) \
-  --dry-run=client -o yaml | kubectl apply -f -
+  --from-literal=bootstrap-token="$(openssl rand -hex 32)"
 
 # Then deploy:
 kubectl apply -f examples/k8s/artifactsd.yaml
 kubectl rollout status deployment/artifactsd
+
+# Read the token to create your first real admin token with it:
+kubectl get secret artifactsd-secrets \
+  -o jsonpath='{.data.bootstrap-token}' | base64 -d
 ```
+
+The manifest does not contain the Secret, so applying it again never changes
+your token.
 
 Set `ARTIFACTSD_BASE_URL` in the Deployment env before applying, then wire up
 an Ingress controller of your choice to the `artifactsd` Service on port 80.

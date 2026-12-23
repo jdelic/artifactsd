@@ -131,7 +131,13 @@ in. If `ARTIFACTSD_BOOTSTRAP_TOKEN` is set, `serve` seeds it as an
 admin-scoped API token on every boot — idempotently, keyed on the token's
 hash, so restarting with the same value does not create duplicate rows. Treat
 it like any other secret (a deployment-time env var, not a default); once a
-"real" admin token exists, operators can drop it from the environment.
+"real" admin token exists, operators can drop it from the environment (which
+does not revoke the seeded row).
+
+The placeholder the examples used to ship (`change-me`) is a validation error,
+and `serve` revokes a row seeded from it on every boot, whatever token is
+configured (artifactsd-lim). The k8s manifest carries no Secret, so re-applying
+it cannot replace the operator's token.
 
 Unlike every other token, the bootstrap value carries **no `tok_` prefix
 requirement** — it's an operator-chosen secret, not a generated one. The auth
