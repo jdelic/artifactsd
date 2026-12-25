@@ -37,10 +37,14 @@ updates:
       github-actions:
         patterns: ["*"]
 
-  # Base images in the Dockerfile. The golang build image must keep up with
-  # the "go"/"toolchain" lines in go.mod, which gomod updates can raise.
+  # Base images in the Dockerfile, and the artifactsd image in the Kubernetes
+  # example (update examples/nomad along with it, Dependabot cannot read it).
+  # The golang build image must keep up with the "go"/"toolchain" lines in
+  # go.mod, which gomod updates can raise.
   - package-ecosystem: "docker"
-    directory: "/"
+    directories:
+      - "/"
+      - "/examples/k8s"
     schedule:
       interval: "weekly"
     groups:
