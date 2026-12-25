@@ -166,6 +166,13 @@ CREATE TABLE schema_migrations (
   startup (configurable `storage.auto_migrate`, default true).
 - Forward-only for v1 (no down migrations); destructive changes get a new
   numbered migration.
+- Repairs that need Go code (path rules, duration parsing) insert a row into
+  `maintenance_flags`; `serve` does the work once at startup
+  (`Store.RunPendingMaintenance`), before requests and the janitor, and clears
+  the flag. Used by 0004 (recompute denormalized columns) and 0010 (move files
+  stored under unnormalized paths, artifactsd-aur: nothing is overwritten, a
+  file whose place is taken becomes `name-recovered-1.ext`, every move is
+  logged).
 
 ## 5. Storage on disk (SPEC §18)
 

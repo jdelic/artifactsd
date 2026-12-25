@@ -191,12 +191,12 @@ func TestIdleExpiry_MigrationRescuesLegacyRows(t *testing.T) {
 		t.Fatalf("Migrate: %v", err)
 	}
 	s := New(db)
-	n, err := s.RunPendingMaintenance(ctx, "private")
+	rep, err := s.RunPendingMaintenance(ctx, "private")
 	if err != nil {
 		t.Fatalf("RunPendingMaintenance: %v", err)
 	}
-	if n != 3 {
-		t.Errorf("recomputed %d rows, want 3", n)
+	if rep.Recomputed != 3 {
+		t.Errorf("recomputed %d rows, want 3", rep.Recomputed)
 	}
 
 	floor := time.Now().UTC().Add(29 * day)
@@ -210,7 +210,7 @@ func TestIdleExpiry_MigrationRescuesLegacyRows(t *testing.T) {
 	}
 
 	// The flag is cleared: a second startup does nothing.
-	if n, err := s.RunPendingMaintenance(ctx, "private"); err != nil || n != 0 {
-		t.Errorf("second RunPendingMaintenance = (%d, %v), want (0, nil)", n, err)
+	if rep, err := s.RunPendingMaintenance(ctx, "private"); err != nil || rep.Recomputed != 0 {
+		t.Errorf("second RunPendingMaintenance = (%+v, %v), want nothing done", rep, err)
 	}
 }
