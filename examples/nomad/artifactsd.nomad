@@ -17,7 +17,7 @@
 #        sudo systemctl restart nomad
 #
 #   2. Ensure the Docker image is reachable from your clients:
-#        docker pull registry.maurus.net/agent-tools/artifactsd:latest
+#        docker pull registry.maurus.net/agent-tools/artifactsd:0.11.1
 #
 #   3. Replace every "example.com" placeholder with real values.
 #
@@ -60,7 +60,9 @@ job "artifactsd" {
       driver = "docker"
 
       config {
-        image = "registry.maurus.net/agent-tools/artifactsd:latest"
+        # Pinned release; update tag and digest together:
+        #   docker buildx imagetools inspect <image>:<tag>
+        image = "registry.maurus.net/agent-tools/artifactsd:0.11.1@sha256:7d0928c6e6996aab06296016b6f8ebbf9f3c5062400607932364a8cf959a5e5b"
         ports = ["http"]
       }
 
