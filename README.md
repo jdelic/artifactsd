@@ -17,8 +17,13 @@ database. Run it, point a DNS record at it, and publish.
 ```console
 $ artifactsd serve --listen :443 \
     --base-url https://artifacts.example.com \
+    --tls acme --acme-domains artifacts.example.com \
     --data ./artifactsd-data
 ```
+
+This gets its certificate from Let's Encrypt. Without `--tls` the server speaks
+plain HTTP, for use behind a TLS-terminating proxy or locally; see the
+[quickstart](docs/quickstart.md) to try it on your machine.
 
 ## Features
 
