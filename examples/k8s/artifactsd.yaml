@@ -88,7 +88,7 @@ spec:
         - name: artifactsd
           # Pinned release; update tag and digest together:
           #   docker buildx imagetools inspect <image>:<tag>
-          image: registry.maurus.net/agent-tools/artifactsd:0.11.1@sha256:7d0928c6e6996aab06296016b6f8ebbf9f3c5062400607932364a8cf959a5e5b
+          image: registry.maurus.net/agent-tools/artifactsd:0.12.0@sha256:5a8c7e4389d849fea5f007ccec7a958ccc37cc919e116c0cdcbd54c2bf27c1cc
           ports:
             - name: http
               containerPort: 8080
