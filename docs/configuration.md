@@ -224,6 +224,13 @@ duplicates). Present it as `Authorization: Bearer <value>` exactly; unlike
 generated tokens it carries no `tok_` prefix requirement. Treat it as a secret
 and drop it from the environment once a real admin token exists.
 
+Changing or removing the variable does **not** revoke the token it seeded;
+revoke that explicitly with `artifactctl token revoke <id>`.
+
+`change-me`, the placeholder earlier versions of the examples used, is refused
+at startup. If a server was ever started with it, the next start revokes the
+stored token and logs a warning; review the audit log in that case.
+
 ## Default object policy
 
 These set the base layer of metadata resolution. Per-object metadata set via

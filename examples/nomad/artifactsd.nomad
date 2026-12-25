@@ -19,7 +19,10 @@
 #   2. Ensure the Docker image is reachable from your clients:
 #        docker pull registry.maurus.net/agent-tools/artifactsd:0.11.1
 #
-#   3. Replace every "example.com" placeholder with real values.
+#   3. Store a random bootstrap token as a Nomad variable (Nomad 1.4+):
+#        nomad var put nomad/jobs/artifactsd bootstrap_token="$(openssl rand -hex 32)"
+#
+#   4. Replace every "example.com" placeholder with real values.
 #
 # ─── IMPORTANT: count must remain 1 ────────────────────────────────────────
 #   artifactsd uses in-process SQLite. Running more than one allocation would
@@ -86,11 +89,18 @@ job "artifactsd" {
         # Addresses of the proxy / ingress gateway in front of this task (CIDR
         # list). Only these peers may set X-Forwarded-For/-Host/-Proto.
         ARTIFACTSD_TRUSTED_PROXIES = "127.0.0.1/32"
+      }
 
-        # Bootstrap token: seeds the first admin-scoped API token on first
-        # boot. Replace "change-me" with a random value (e.g. `openssl rand
-        # -hex 32`) and remove this line once you have created a real token.
-        ARTIFACTSD_BOOTSTRAP_TOKEN = "change-me"
+      # Bootstrap token: seeds the first admin-scoped API token on first boot,
+      # from the Nomad variable created in prerequisite 3. The task waits until
+      # the variable exists. Once you have created a real admin token, remove
+      # this block and revoke the token named "bootstrap".
+      template {
+        destination = "secrets/bootstrap.env"
+        env         = true
+        data        = <<EOH
+ARTIFACTSD_BOOTSTRAP_TOKEN={{ with nomadVar "nomad/jobs/artifactsd" }}{{ .bootstrap_token }}{{ end }}
+EOH
       }
 
       resources {

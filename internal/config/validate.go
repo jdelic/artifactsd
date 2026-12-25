@@ -70,6 +70,9 @@ func (c *Config) Validate() error {
 	c.validatePolicy(add)
 	c.validateLimits(add)
 	c.validateSMTP(add)
+	if auth.IsPlaceholderBootstrapToken(c.Bootstrap.Token) {
+		add("ARTIFACTSD_BOOTSTRAP_TOKEN is the placeholder from the examples; set a random value (openssl rand -hex 32) or unset it")
+	}
 
 	if len(probs) == 0 {
 		return nil

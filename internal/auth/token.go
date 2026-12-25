@@ -141,6 +141,18 @@ func NormalizeBootstrapToken(token string) string {
 	return TokenPrefixValue + token
 }
 
+// PlaceholderBootstrapToken is the value the shipped examples used for
+// ARTIFACTSD_BOOTSTRAP_TOKEN. It is public knowledge, so it must never be a
+// working admin credential.
+const PlaceholderBootstrapToken = "change-me"
+
+// IsPlaceholderBootstrapToken reports whether token is the shipped
+// placeholder, ignoring case, surrounding whitespace and a tok_ prefix.
+func IsPlaceholderBootstrapToken(token string) bool {
+	token = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(token)), TokenPrefixValue)
+	return token == PlaceholderBootstrapToken
+}
+
 // TokenPrefix returns the leading prefixLen characters of a token for display.
 func TokenPrefix(token string) string {
 	if len(token) <= prefixLen {

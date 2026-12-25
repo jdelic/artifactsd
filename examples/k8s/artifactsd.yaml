@@ -1,15 +1,18 @@
 # Example Kubernetes / K3S manifests for artifactsd.
 #
-# This file contains four resources in order:
-#   1. Secret            — bootstrap token (create once, then rotate)
-#   2. PersistentVolumeClaim — data directory (SQLite + blobs)
-#   3. Deployment        — the artifactsd server (single replica)
-#   4. Service           — ClusterIP; wire up an Ingress in front of it
+# This file contains three resources in order:
+#   1. PersistentVolumeClaim — data directory (SQLite + blobs)
+#   2. Deployment        — the artifactsd server (single replica)
+#   3. Service           — ClusterIP; wire up an Ingress in front of it
+#
+# The Secret with the bootstrap token is deliberately not in here: applying
+# this file must never overwrite it. Without it the pod does not start.
 #
 # Quick start (K3S or any cluster with a default StorageClass):
 #
-#   # 1. Put a real random token in the Secret (edit before applying):
-#   #    openssl rand -hex 32
+#   # 1. Create the Secret once, then deploy:
+#   kubectl create secret generic artifactsd-secrets \
+#     --from-literal=bootstrap-token="$(openssl rand -hex 32)"
 #   kubectl apply -f artifactsd.yaml
 #
 #   # 2. Check it came up:
@@ -38,21 +41,6 @@
 #   To let the pod obtain Let's Encrypt certificates directly, set
 #   ARTIFACTSD_TLS=acme and configure ARTIFACTSD_ACME_DOMAINS /
 #   ARTIFACTSD_ACME_EMAIL, and expose port 80/443 via a LoadBalancer Service.
-
----
-# Generate a real token before applying:
-#   kubectl create secret generic artifactsd-secrets \
-#     --from-literal=bootstrap-token=$(openssl rand -hex 32) \
-#     --dry-run=client -o yaml | kubectl apply -f -
-apiVersion: v1
-kind: Secret
-metadata:
-  name: artifactsd-secrets
-  labels:
-    app: artifactsd
-type: Opaque
-stringData:
-  bootstrap-token: "change-me"   # ← replace with a random value
 
 ---
 apiVersion: v1
@@ -125,7 +113,9 @@ spec:
             # - name: ARTIFACTSD_TRUSTED_PROXIES
             #   value: "10.42.0.0/16"
             # Bootstrap token: seeds the first admin API token on first boot.
-            # Delete this env var (and rotate the Secret) once set up.
+            # Once you have created a real admin token, delete this env var and
+            # the Secret, and revoke the token named "bootstrap": changing the
+            # Secret alone does not revoke it.
             - name: ARTIFACTSD_BOOTSTRAP_TOKEN
               valueFrom:
                 secretKeyRef:
