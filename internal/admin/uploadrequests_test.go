@@ -220,3 +220,25 @@ func TestCreateUploadRequest_NotifyDisabledWithoutSMTP(t *testing.T) {
 		t.Errorf("link created despite the refusal")
 	}
 }
+
+// TestCreateUploadRequest_TargetFolder: the form normalizes the folder like
+// the API and refuses one that is not a valid path.
+func TestCreateUploadRequest_TargetFolder(t *testing.T) {
+	ha := newHarness(t)
+	col := &store.Collection{Name: "inbox", Metadata: []byte(`{}`)}
+	if err := ha.st.CreateCollection(context.Background(), col); err != nil {
+		t.Fatalf("create collection: %v", err)
+	}
+	body := postUploadRequest(t, ha, url.Values{"collection": {"inbox"}, "target_folder": {"a/../b"}})
+	if !strings.Contains(body, "invalid target folder") {
+		t.Errorf("traversal not refused: %s", body)
+	}
+	postUploadRequest(t, ha, url.Values{"collection": {"inbox"}, "target_folder": {" /reports//2026/ "}})
+	urs, err := ha.st.ListUploadRequests(context.Background(), &col.ID)
+	if err != nil || len(urs) != 1 {
+		t.Fatalf("list: %v (%d links, want 1)", err, len(urs))
+	}
+	if urs[0].TargetFolder != "reports/2026" {
+		t.Errorf("stored folder = %q, want reports/2026", urs[0].TargetFolder)
+	}
+}
