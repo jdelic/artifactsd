@@ -58,8 +58,12 @@ base URL:
 $ artifactsd serve \
     --listen :443 \
     --base-url https://artifacts.example.com \
+    --tls acme --acme-domains artifacts.example.com \
     --data ./artifactsd-data
 ```
+
+`--tls` defaults to `off` (plain HTTP). Leave it off only behind a proxy that
+terminates TLS, and then keep the plain HTTP port reachable for that proxy only.
 
 On first boot the server creates the data directory, applies database
 migrations (unless `--auto-migrate=false`), and starts serving. The data

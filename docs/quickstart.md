@@ -7,17 +7,23 @@ It assumes you have built `artifactsd` and `artifactctl`
 
 ## 1. Start the server
 
-For local experimentation, plain HTTP on `localhost` is enough. The management
-API needs an admin token to mint further tokens, so seed one at boot with
-`ARTIFACTSD_BOOTSTRAP_TOKEN`:
+For local experimentation, plain HTTP on the loopback interface is enough. The
+management API needs an admin token to mint further tokens, so generate one and
+seed it at boot with `ARTIFACTSD_BOOTSTRAP_TOKEN`:
 
 ```console
-$ export ARTIFACTSD_BOOTSTRAP_TOKEN=dev-admin-secret
+$ export ARTIFACTSD_BOOTSTRAP_TOKEN="$(openssl rand -hex 32)"
+$ echo "$ARTIFACTSD_BOOTSTRAP_TOKEN"     # you need it in step 2
 $ artifactsd serve \
-    --listen :8080 \
+    --listen 127.0.0.1:8080 \
     --base-url http://localhost:8080 \
     --data ./artifactsd-data
 ```
+
+`--listen` decides who can connect: `127.0.0.1:8080` accepts connections from
+this machine only, `:8080` from the whole network. `--base-url` does not limit
+that. For anything beyond this machine, set up
+[TLS](configuration.md#tls) first.
 
 The bootstrap token is seeded idempotently as an `admin`-scoped API token on
 every boot. Treat it like any secret; once you've created a "real" admin token
@@ -26,11 +32,11 @@ you can drop it from the environment.
 ## 2. Point the CLI at the server
 
 `artifactctl` reads its server URL and token from flags, environment, or a
-config file. The quickest path is environment variables:
+config file. The quickest path is environment variables, in a second terminal:
 
 ```console
 $ export ARTIFACTSD_BASE_URL=http://localhost:8080
-$ export ARTIFACTSD_TOKEN=dev-admin-secret
+$ export ARTIFACTSD_TOKEN=<the token from step 1>
 ```
 
 Or save a profile so you don't have to repeat them
@@ -41,7 +47,7 @@ current: default
 profiles:
   default:
     base_url: http://localhost:8080
-    token: dev-admin-secret
+    token: <the token from step 1>
 ```
 
 Verify connectivity:
