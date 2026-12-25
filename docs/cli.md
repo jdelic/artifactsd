@@ -201,9 +201,9 @@ Without a visibility flag, uploaded files are **private**;
 `--allow-uploader-access` needs `--public` or `--unlisted`.
 Without `--use-submission-folders`, an upload whose name already exists is
 refused (409); `--allow-overwrite` lets the link replace only files it uploaded
-itself. `--notify` emails the listed addresses whenever an upload completes,
-with links to the files that can be opened by URL; the server needs SMTP
-configured. `--max-file-size` takes human sizes (`10MB`, `500KiB`) — all units are
+itself. `--notify` emails the listed addresses when an upload completes (at most
+one email per link every 10 minutes, later uploads are summarized), with links
+to the files that can be opened by URL; the server needs SMTP configured. `--max-file-size` takes human sizes (`10MB`, `500KiB`) — all units are
 1024-based. `create` prints the shareable URL prominently. `ur` is a command
 alias.
 

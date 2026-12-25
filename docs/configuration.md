@@ -357,7 +357,9 @@ The server certificate is verified against the system roots. Delivery is
 best effort and asynchronous: an upload never waits for the mail server,
 failures are logged (`notify: sending email failed`) and not retried, and up to
 64 messages are queued, beyond which new ones are dropped with a warning.
-Messages still queued at shutdown are lost.
+Each link sends at most one email every 10 minutes: the first upload is announced
+at once, later ones are collected into a summary. Messages still queued and
+summaries not yet sent at shutdown are lost.
 
 ## Logging
 

@@ -97,67 +97,76 @@ func (h *Handler) notifyLink(ctx context.Context, c *store.Collection, nodePath 
 	}
 }
 
-// buildNotification composes the email for one committed submission. The
-// upload link URL is deliberately left out: it is a capability, and the
-// recipients need not hold it.
-func buildNotification(ur *store.UploadRequest, collection, submissionID string, files []notifiedFile, at time.Time) *notify.Message {
-	n := len(files)
-	noun := "files"
-	if n == 1 {
-		noun = "file"
+// buildNotification composes the email for the submissions in b. The upload
+// link URL is deliberately left out: it is a capability, and the recipients
+// need not hold it.
+func buildNotification(b *batch, to []string) *notify.Message {
+	ur := b.ur
+	files, were := fmt.Sprintf("%d files", b.files), "were"
+	if b.files == 1 {
+		files, were = "1 file", "was"
 	}
-	dest := collection
+	dest := b.collection
 	if ur.TargetFolder != "" {
 		dest += "/" + ur.TargetFolder
 	}
 
 	var subject, via string
 	if ur.Label != nil && *ur.Label != "" {
-		subject = fmt.Sprintf("[artifactsd] %d %s uploaded via %q", n, noun, *ur.Label)
-		via = fmt.Sprintf(" through the upload link %q", *ur.Label)
+		subject = fmt.Sprintf("[artifactsd] %s uploaded via %q", files, *ur.Label)
+		via = fmt.Sprintf("through the upload link %q", *ur.Label)
 	} else {
-		subject = fmt.Sprintf("[artifactsd] %d %s uploaded to %s", n, noun, dest)
-		via = " through an upload link"
+		subject = fmt.Sprintf("[artifactsd] %s uploaded to %s", files, dest)
+		via = "through an upload link"
+	}
+	if b.uploads > 1 {
+		subject += fmt.Sprintf(" (%d uploads)", b.uploads)
+		via += fmt.Sprintf(", in %d uploads since the last email", b.uploads)
 	}
 
-	var b strings.Builder
-	if n == 1 {
-		fmt.Fprintf(&b, "1 file was uploaded%s.\n\n", via)
-	} else {
-		fmt.Fprintf(&b, "%d files were uploaded%s.\n\n", n, via)
-	}
-	fmt.Fprintf(&b, "Collection:  %s\n", collection)
+	var w strings.Builder
+	fmt.Fprintf(&w, "%s %s uploaded %s.\n\n", files, were, via)
+	fmt.Fprintf(&w, "Collection:  %s\n", b.collection)
 	if ur.TargetFolder != "" {
-		fmt.Fprintf(&b, "Folder:      %s\n", ur.TargetFolder)
+		fmt.Fprintf(&w, "Folder:      %s\n", ur.TargetFolder)
 	}
-	fmt.Fprintf(&b, "Submission:  %s\n", submissionID)
-	fmt.Fprintf(&b, "Received:    %s\n\n", at.UTC().Format("2006-01-02 15:04:05 MST"))
-	b.WriteString("Files:\n")
-	for i := range files {
-		f := &files[i]
-		fmt.Fprintf(&b, "- %s (%s)\n", f.name, humanBytes(f.size))
+	for i := range b.subs {
+		if b.uploads > 1 {
+			w.WriteString("\n")
+		}
+		writeSubmission(&w, &b.subs[i])
+	}
+	if more := b.files - b.listed; more > 0 {
+		fmt.Fprintf(&w, "\n%d more files are not listed here.\n", more)
+	}
+	fmt.Fprintf(&w, "\n-- \nSent by artifactsd because this address is set to be notified about this upload link.\n"+
+		"Uploads in the next %d minutes are collected into one email.\n", int(digestWindow.Minutes()))
+
+	return &notify.Message{To: append([]string(nil), to...), Subject: subject, Body: w.String()}
+}
+
+func writeSubmission(w *strings.Builder, s *submission) {
+	fmt.Fprintf(w, "Submission:  %s\n", s.id)
+	fmt.Fprintf(w, "Received:    %s\n\n", s.at.UTC().Format("2006-01-02 15:04:05 MST"))
+	w.WriteString("Files:\n")
+	for i := range s.files {
+		f := &s.files[i]
+		fmt.Fprintf(w, "- %s (%s)\n", f.name, humanBytes(f.size))
 		if f.path != f.name {
-			fmt.Fprintf(&b, "  path: %s\n", f.path)
+			fmt.Fprintf(w, "  path: %s\n", f.path)
 		}
 		if f.url != "" {
-			fmt.Fprintf(&b, "  %s\n", f.url)
+			fmt.Fprintf(w, "  %s\n", f.url)
 		} else {
-			fmt.Fprintf(&b, "  no link: %s\n", f.reason)
+			fmt.Fprintf(w, "  no link: %s\n", f.reason)
 		}
-	}
-	b.WriteString("\n-- \nSent by artifactsd because this address is set to be notified about this upload link.\n")
-
-	return &notify.Message{
-		To:      append([]string(nil), ur.NotifyEmails...),
-		Subject: subject,
-		Body:    b.String(),
 	}
 }
 
-// notifySubmission queues the notification email for a committed submission,
-// if the link has recipients and mail is configured.
+// notifySubmission announces a committed submission by email, if the link has
+// recipients and mail is configured.
 func (h *Handler) notifySubmission(ctx context.Context, ur *store.UploadRequest, c *store.Collection, submissionID string, files []*receivedFile, fileDoc *meta.Document) {
-	if h.notifier == nil || len(ur.NotifyEmails) == 0 {
+	if h.digest == nil || len(ur.NotifyEmails) == 0 {
 		return
 	}
 	list := make([]notifiedFile, 0, len(files))
@@ -168,5 +177,21 @@ func (h *Handler) notifySubmission(ctx context.Context, ur *store.UploadRequest,
 			url: url, reason: reason,
 		})
 	}
-	h.notifier.Dispatch(buildNotification(ur, c.Name, submissionID, list, time.Now()))
+	h.digest.add(ur, c.Name, submission{id: submissionID, at: time.Now(), files: list})
+}
+
+// currentRecipients re-reads a link's recipients, which may have changed since
+// its uploads were collected. A link that is gone has none; if the lookup
+// fails, the ones known at upload time are used.
+func (h *Handler) currentRecipients(ur *store.UploadRequest) []string {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	now, err := h.store.GetUploadRequest(ctx, ur.RequestID)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return ur.NotifyEmails
+	}
+	return now.NotifyEmails
 }
