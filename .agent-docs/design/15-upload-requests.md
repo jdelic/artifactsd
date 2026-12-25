@@ -395,9 +395,15 @@ footer pattern from [09 §1](09-admin-ui.md)).
 
 A link may name up to 20 `notify_emails` (bare addresses, validated and
 deduplicated on create/PATCH; stored comma-separated, migration 0009). After a
-submission **commits**, one email goes to all of them, single- or multi-file
+submission **commits** it is announced to all of them, single- or multi-file
 alike. Rejected requests (410/409/413/400) send nothing.
 
+- **At most one email per link per 10 minutes** (artifactsd-c89), as anyone
+  holding the link can trigger them. The first submission is mailed at once and
+  opens a window; submissions within it are mailed as one summary when it ends,
+  which opens the next window. A summary lists up to 500 files and counts the
+  rest. Recipients are re-read when it is sent. Collected submissions are kept
+  in memory (`internal/uploadrequest/digest.go`) and are lost on shutdown.
 - **Transport.** `internal/notify`: a `Mailer` over `net/smtp` configured from
   `ARTIFACTSD_SMTP_*` ([12 §4a](12-config.md)), behind a `Dispatcher` that sends
   in the background (≤2 concurrent, ≤64 queued, then dropped with a warning;

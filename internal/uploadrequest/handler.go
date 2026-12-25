@@ -55,22 +55,26 @@ type Deps struct {
 
 // Handler serves /r/{request_id}.
 type Handler struct {
-	store    *store.Store
-	blob     blob.Store
-	cfg      *config.Config
-	audit    *audit.Recorder
-	log      interface{ Error(string, ...any) }
-	baseURL  string
-	proxies  *clientip.Resolver
-	notifier Notifier
+	store   *store.Store
+	blob    blob.Store
+	cfg     *config.Config
+	audit   *audit.Recorder
+	log     interface{ Error(string, ...any) }
+	baseURL string
+	proxies *clientip.Resolver
+	digest  *digester // nil without a notifier
 }
 
 // New builds the public upload handler.
 func New(d Deps) *Handler { //nolint:gocritic // Deps is built once at construction
-	return &Handler{
+	h := &Handler{
 		store: d.Store, blob: d.Blob, cfg: d.Config, audit: d.Audit,
-		log: d.Logger, baseURL: d.BaseURL, proxies: d.Proxies, notifier: d.Notifier,
+		log: d.Logger, baseURL: d.BaseURL, proxies: d.Proxies,
 	}
+	if d.Notifier != nil {
+		h.digest = newDigester(d.Notifier, h.currentRecipients)
+	}
+	return h
 }
 
 // Routes returns the mux for /r/ routes, intended to be mounted at the root.

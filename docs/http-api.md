@@ -277,8 +277,10 @@ prefer `use_submission_folders` for links shared with several people. **Closing*
 **revoking** (`DELETE`) is the permanent form and also escalates an
 already-closed link. Neither deletes uploaded files.
 
-`notify_emails` (up to 20 bare addresses) get one email per completed
-submission, single- or multi-file, listing each uploaded file's name and size.
+`notify_emails` (up to 20 bare addresses) are emailed about completed uploads,
+with each uploaded file's name and size. The first upload is announced at once.
+Uploads through the same link in the 10 minutes after an email are collected
+into one summary, sent when the 10 minutes are over.
 A file gets a link (`{base_url}/c/{collection}/{path}`) only when that link can
 work for the recipient: its effective visibility is `public` or `unlisted`, or
 `protected` with credentials configured, and neither the collection nor a

@@ -1,6 +1,7 @@
 package uploadrequest_test
 
 import (
+	"context"
 	"io"
 	"mime"
 	"mime/quotedprintable"
@@ -167,6 +168,20 @@ func TestNotify_NothingWithoutRecipientsOrOnFailure(t *testing.T) {
 	srv.ExpectNone(t, 300*time.Millisecond)
 }
 
+// Only the first upload is mailed at once; what follows is collected (the
+// summary itself is tested with a fake clock in digest_internal_test.go).
+func TestNotify_FollowingUploadsAreCollected(t *testing.T) {
+	ts, srv := newMailDemo(t)
+	id := createLink(t, ts, `{"collection":"demo","notify_emails":["a@example.com"]}`)
+	mustUpload(t, ts, id, part{"1.txt", "1"})
+	mustUpload(t, ts, id, part{"2.txt", "2"})
+	mustUpload(t, ts, id, part{"3.txt", "3"})
+	if m := waitMail(t, srv); !strings.Contains(m.body, "- 1.txt") {
+		t.Errorf("first mail:\n%s", m.body)
+	}
+	srv.ExpectNone(t, 300*time.Millisecond)
+}
+
 func TestNotify_SubmissionFolderPathShown(t *testing.T) {
 	ts, srv := newMailDemo(t)
 	id := createLink(t, ts, `{"collection":"demo","target_folder":"in","use_submission_folders":true,"notify_emails":["a@example.com"]}`)
@@ -196,5 +211,23 @@ func TestParseNotifyEmails(t *testing.T) {
 	}
 	if _, err := uploadrequest.ParseNotifyEmails(many); err == nil {
 		t.Errorf("%d addresses accepted", uploadrequest.MaxNotifyEmails+1)
+	}
+}
+
+func TestNotify_SummaryRecipientsAreReRead(t *testing.T) {
+	ts, _ := newMailDemo(t)
+	id := createLink(t, ts, `{"collection":"demo","notify_emails":["old@example.com"]}`)
+	ur, err := ts.Store.GetUploadRequest(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := uploadrequest.New(uploadrequest.Deps{Store: ts.Store})
+	mustAPI(t, ts, http.MethodPatch, "/api/v1/upload-requests/"+id, `{"notify_emails":["new@example.com"]}`)
+	if got := strings.Join(h.CurrentRecipients(ur), ","); got != "new@example.com" {
+		t.Errorf("after PATCH: %q", got)
+	}
+	mustAPI(t, ts, http.MethodDelete, "/api/v1/collections/demo", "")
+	if got := h.CurrentRecipients(ur); len(got) != 0 {
+		t.Errorf("link deleted with its collection: %q, want none", got)
 	}
 }
