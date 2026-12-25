@@ -17,7 +17,7 @@
 #        sudo systemctl restart nomad
 #
 #   2. Ensure the Docker image is reachable from your clients:
-#        docker pull registry.maurus.net/agent-tools/artifactsd:0.11.1
+#        docker pull registry.maurus.net/agent-tools/artifactsd:0.12.0
 #
 #   3. Store a random bootstrap token as a Nomad variable (Nomad 1.4+):
 #        nomad var put nomad/jobs/artifactsd bootstrap_token="$(openssl rand -hex 32)"
@@ -65,7 +65,7 @@ job "artifactsd" {
       config {
         # Pinned release; update tag and digest together:
         #   docker buildx imagetools inspect <image>:<tag>
-        image = "registry.maurus.net/agent-tools/artifactsd:0.11.1@sha256:7d0928c6e6996aab06296016b6f8ebbf9f3c5062400607932364a8cf959a5e5b"
+        image = "registry.maurus.net/agent-tools/artifactsd:0.12.0@sha256:5a8c7e4389d849fea5f007ccec7a958ccc37cc919e116c0cdcbd54c2bf27c1cc"
         ports = ["http"]
       }
 
