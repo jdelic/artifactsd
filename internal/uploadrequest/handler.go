@@ -500,6 +500,11 @@ func (h *Handler) lookupActive(w http.ResponseWriter, r *http.Request) (*store.U
 		writeJSONError(w, http.StatusGone, "upload link is no longer active")
 		return nil, false
 	}
+	// The admin UI used to store the folder as typed (artifactsd-o1c).
+	if ur.TargetFolder, err = CleanTargetFolder(ur.TargetFolder); err != nil {
+		writeJSONError(w, http.StatusConflict, "upload link has an invalid target folder; ask its owner for a new link")
+		return nil, false
+	}
 	return ur, true
 }
 

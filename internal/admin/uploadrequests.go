@@ -75,7 +75,11 @@ func (h *Handler) createUploadRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	targetFolder := strings.TrimSpace(r.FormValue("target_folder"))
+	targetFolder, err := uploadrequest.CleanTargetFolder(r.FormValue("target_folder"))
+	if err != nil {
+		h.renderUploadRequestsPanel(w, r, "", err.Error())
+		return
+	}
 	label := strings.TrimSpace(r.FormValue("label"))
 	description := strings.TrimSpace(r.FormValue("description"))
 
