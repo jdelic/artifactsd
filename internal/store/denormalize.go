@@ -211,28 +211,70 @@ const (
 // recomputed in Go (migration 0004).
 const flagRecomputeDenormalized = "recompute_denormalized"
 
+// MaintenanceReport says what RunPendingMaintenance did.
+type MaintenanceReport struct {
+	MovedFiles    []MovedFile // files moved to a normalized path
+	RepairedLinks int         // upload links whose target folder was normalized
+	Recomputed    int         // rows with recomputed denormalized columns
+}
+
 // RunPendingMaintenance performs deferred post-migration work recorded in
 // maintenance_flags, clearing each flag once done. The server calls it at
-// startup, before the janitor starts, so the janitor never acts on stale
-// expires_at values. Returns the number of rows recomputed (0 when nothing was
-// pending).
-func (s *Store) RunPendingMaintenance(ctx context.Context, defaultVisibility string) (int, error) {
-	var pending int
-	if err := s.db.sql.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM maintenance_flags WHERE name = ?`, flagRecomputeDenormalized,
-	).Scan(&pending); err != nil {
-		return 0, fmt.Errorf("store: reading maintenance flags: %w", err)
-	}
-	if pending == 0 {
-		return 0, nil
-	}
-	n, err := s.RecomputeAllDenormalized(ctx, defaultVisibility)
+// startup, before it serves requests and before the janitor starts, so neither
+// sees data the migration left to be fixed. The report is empty when nothing
+// was pending.
+func (s *Store) RunPendingMaintenance(ctx context.Context, defaultVisibility string) (*MaintenanceReport, error) {
+	rep := &MaintenanceReport{}
+	pending, err := s.maintenancePending(ctx, flagRepairNodePaths)
 	if err != nil {
-		return n, fmt.Errorf("store: recomputing denormalized columns: %w", err)
+		return rep, err
 	}
-	if _, err := s.db.sql.ExecContext(ctx,
-		`DELETE FROM maintenance_flags WHERE name = ?`, flagRecomputeDenormalized); err != nil {
-		return n, err
+	if pending {
+		if err := s.runPathRepair(ctx, rep); err != nil {
+			return rep, fmt.Errorf("store: repairing node paths: %w", err)
+		}
 	}
-	return n, nil
+
+	if pending, err = s.maintenancePending(ctx, flagRecomputeDenormalized); err != nil || !pending {
+		return rep, err
+	}
+	if rep.Recomputed, err = s.RecomputeAllDenormalized(ctx, defaultVisibility); err != nil {
+		return rep, fmt.Errorf("store: recomputing denormalized columns: %w", err)
+	}
+	return rep, clearMaintenanceFlag(ctx, s.db.sql, flagRecomputeDenormalized)
+}
+
+func (s *Store) maintenancePending(ctx context.Context, flag string) (bool, error) {
+	var n int
+	if err := s.db.sql.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM maintenance_flags WHERE name = ?`, flag).Scan(&n); err != nil {
+		return false, fmt.Errorf("store: reading maintenance flags: %w", err)
+	}
+	return n > 0, nil
+}
+
+func clearMaintenanceFlag(ctx context.Context, q querier, flag string) error {
+	_, err := q.ExecContext(ctx, `DELETE FROM maintenance_flags WHERE name = ?`, flag)
+	return err
+}
+
+// runPathRepair runs repairNodePaths and clears its flag in one transaction.
+func (s *Store) runPathRepair(ctx context.Context, rep *MaintenanceReport) error {
+	tx, err := s.db.sql.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	moved, links, err := s.repairNodePaths(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if err := clearMaintenanceFlag(ctx, tx, flagRepairNodePaths); err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	rep.MovedFiles, rep.RepairedLinks = moved, links
+	return nil
 }

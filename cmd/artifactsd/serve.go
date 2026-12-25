@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"log/slog"
 	"os"
 	"os/signal"
 	"syscall"
@@ -65,12 +66,12 @@ func startAndServe(ctx context.Context, cfg *config.Config, stderr io.Writer) er
 	// Migrate above it runs to completion even if a shutdown signal arrives
 	// meanwhile: it is the tail of a migration, and a signal during startup is
 	// a clean shutdown, not an error.
-	if n, err := st.RunPendingMaintenance(context.WithoutCancel(ctx), string(cfg.Policy.Visibility)); err != nil {
+	rep, err := st.RunPendingMaintenance(context.WithoutCancel(ctx), string(cfg.Policy.Visibility))
+	if err != nil {
 		_ = db.Close()
 		return err
-	} else if n > 0 {
-		log.Info("recomputed denormalized columns", "rows", n)
 	}
+	logMaintenance(log, rep)
 	if err := seedBootstrapToken(ctx, st, cfg.Bootstrap.Token, log); err != nil {
 		_ = db.Close()
 		return err
@@ -91,4 +92,17 @@ func startAndServe(ctx context.Context, cfg *config.Config, stderr io.Writer) er
 		Blob:   blobStore,
 	})
 	return srv.Run(ctx)
+}
+
+// logMaintenance reports one-time repairs made after a migration.
+func logMaintenance(log *slog.Logger, rep *store.MaintenanceReport) {
+	for _, f := range rep.MovedFiles {
+		log.Info("repaired a file path that could not be opened", "collection", f.Collection, "from", f.From, "to", f.To)
+	}
+	if rep.RepairedLinks > 0 {
+		log.Info("normalized the target folder of upload links", "links", rep.RepairedLinks)
+	}
+	if rep.Recomputed > 0 {
+		log.Info("recomputed denormalized columns", "rows", rep.Recomputed)
+	}
 }
