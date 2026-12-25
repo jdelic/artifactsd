@@ -26,6 +26,7 @@ is enabled, durations/sizes must parse).
 | Trusted proxies | `--trusted-proxies` | `ARTIFACTSD_TRUSTED_PROXIES` | (none → forwarded headers ignored) |
 | Trust proxy headers (**deprecated**) | `--trust-proxy` | `ARTIFACTSD_TRUST_PROXY` | `false` |
 | Log level | `--log-level` | `ARTIFACTSD_LOG_LEVEL` | `info` |
+| Log full URLs | `--log-full-urls` | `ARTIFACTSD_LOG_FULL_URLS` | `false` |
 
 `--base-url` is the public origin used to build links about the server (`/c`,
 `/s`, upload URLs); it must be an absolute URL.
@@ -356,6 +357,13 @@ Messages still queued at shutdown are lost.
 - **Access logs → stdout**, structured, one event per request.
 - **App logs and errors → stderr**, via `log/slog`; verbosity from
   `--log-level`.
+- **Share and upload link ids are shortened** (`/s/shr_Ab3x***/report.html`) in
+  both streams, because whoever has the full id can use the link. Query strings
+  are not logged.
+- `--log-full-urls` / `ARTIFACTSD_LOG_FULL_URLS=true` logs URLs complete, with
+  full ids and query strings (a `query` field in the access log). Everyone who
+  can read the logs can then use the links, and the query strings include OIDC
+  login codes. A reverse proxy in front has its own access log to configure.
 - No log files and no DB-backed access log — aggregation is the deployer's job
   (containers/journald capture stdout/stderr).
 

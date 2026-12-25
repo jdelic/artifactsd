@@ -84,6 +84,24 @@ func TestMiddleware_AccessLog(t *testing.T) {
 	}
 }
 
+// A share id is the credential for the share, so neither the access log nor
+// the panic log may contain it.
+func TestMiddleware_LogsNoCapabilityIDs(t *testing.T) {
+	const id = "shr_0123456789abcdefABCDEF"
+	for _, h := range []http.HandlerFunc{
+		func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) },
+		func(http.ResponseWriter, *http.Request) { panic("boom at " + id) },
+	} {
+		var buf bytes.Buffer
+		s := serverWithEnv(t, nil, &buf)
+		s.Middleware(h).ServeHTTP(httptest.NewRecorder(),
+			httptest.NewRequest(http.MethodGet, "/s/"+id+"/x?k="+id, http.NoBody))
+		if out := buf.String(); strings.Contains(out, id) || !strings.Contains(out, "/s/shr_0123***/x") {
+			t.Errorf("log: %s", out)
+		}
+	}
+}
+
 func TestMiddleware_RateLimit(t *testing.T) {
 	var buf bytes.Buffer
 	s := serverWithEnv(t, map[string]string{"ARTIFACTSD_AUTH_FAIL_MAX": "2"}, &buf)

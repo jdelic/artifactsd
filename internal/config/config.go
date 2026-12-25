@@ -88,6 +88,9 @@ type Server struct {
 	// trusts loopback and the private ranges (clientip.DeprecatedTrustProxyDefaults).
 	TrustProxy bool
 	LogLevel   string
+	// LogFullURLs logs request URLs verbatim: capability ids unredacted and
+	// query strings included (design/12 §5).
+	LogFullURLs bool
 }
 
 // EffectiveTrustedProxies returns the trusted proxy list in effect: the

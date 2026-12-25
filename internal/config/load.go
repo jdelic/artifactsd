@@ -64,6 +64,8 @@ func Load(args []string, getenv Getenv, out io.Writer) (*Config, error) {
 	fs.StringVar(&trustedProxies, "trusted-proxies", envStr(getenv, "ARTIFACTSD_TRUSTED_PROXIES", ""), "comma-separated proxy CIDRs/IPs whose X-Forwarded-* headers are honored")
 	fs.BoolVar(&c.Server.TrustProxy, "trust-proxy", envBool(getenv, "ARTIFACTSD_TRUST_PROXY", false), "DEPRECATED: use --trusted-proxies (true = trust loopback and private ranges)")
 	fs.StringVar(&c.Server.LogLevel, "log-level", envStr(getenv, "ARTIFACTSD_LOG_LEVEL", defaultLogLevel), "log level (debug|info|warn|error)")
+	fs.BoolVar(&c.Server.LogFullURLs, "log-full-urls", envBool(getenv, "ARTIFACTSD_LOG_FULL_URLS", false),
+		"log complete request URLs, including share and upload link ids (credentials) and query strings")
 
 	// TLS flags.
 	var tlsMode string

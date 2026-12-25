@@ -33,8 +33,23 @@ func ParseLevel(level string) slog.Level {
 // NewAppLogger builds the application logger that writes to stderr (w) at the
 // given level. It uses slog's text handler for human-friendly local output;
 // deployers who want JSON can post-process or we can make this configurable
-// later.
-func NewAppLogger(w io.Writer, level string) *slog.Logger {
-	h := slog.NewTextHandler(w, &slog.HandlerOptions{Level: ParseLevel(level)})
-	return slog.New(h)
+// later. Capability ids are redacted unless LogFullURLs(true) is given.
+func NewAppLogger(w io.Writer, level string, opts ...AppLoggerOption) *slog.Logger {
+	ho := &slog.HandlerOptions{Level: ParseLevel(level), ReplaceAttr: redactAttr}
+	for _, opt := range opts {
+		opt(ho)
+	}
+	return slog.New(slog.NewTextHandler(w, ho))
+}
+
+// AppLoggerOption adjusts NewAppLogger.
+type AppLoggerOption func(*slog.HandlerOptions)
+
+// LogFullURLs(true) turns off the redaction of capability ids.
+func LogFullURLs(full bool) AppLoggerOption {
+	return func(ho *slog.HandlerOptions) {
+		if full {
+			ho.ReplaceAttr = nil
+		}
+	}
 }
