@@ -1,0 +1,45 @@
+# Allow only the Ingress controller to connect to artifactsd.
+#
+# Apply this before setting ARTIFACTSD_TRUSTED_PROXIES in artifactsd.yaml.
+# artifactsd believes the X-Forwarded-* headers of every trusted address, and
+# Ingress controller pods get changing addresses from the pod network. Trusting
+# the pod network is only safe while no other pod can connect.
+#
+#   kubectl apply -f networkpolicy.yaml
+#
+# The selectors below match the Traefik that K3S ships. For another controller,
+# set them to its namespace and pod labels:
+#   kubectl get pods -A --show-labels | grep -i ingress
+# For example, ingress-nginx: namespace "ingress-nginx", label
+# app.kubernetes.io/name: ingress-nginx. A controller using hostNetwork cannot
+# be selected by label; use an ipBlock with the node addresses instead.
+#
+# The cluster's network plugin has to enforce NetworkPolicy, otherwise this has
+# no effect (K3S does by default; plain flannel does not). Check that another
+# pod is locked out; this must time out:
+#   kubectl run np-test --rm -it --restart=Never --image=busybox -- \
+#     wget -T 5 -qO- http://artifactsd/healthz
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: artifactsd
+  labels:
+    app: artifactsd
+spec:
+  podSelector:
+    matchLabels:
+      app: artifactsd
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        # One entry: both selectors must match.
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system   # ← set this
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik            # ← set this
+      ports:
+        - protocol: TCP
+          port: http

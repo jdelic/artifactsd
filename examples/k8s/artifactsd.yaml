@@ -114,11 +114,14 @@ spec:
             # TLS terminated at the Ingress; change to "acme" for direct TLS.
             - name: ARTIFACTSD_TLS
               value: "off"
-            # Addresses of the Ingress controller pods (CIDR list). Only these
-            # peers may set X-Forwarded-For/-Host/-Proto; set it to your pod
-            # network so client IPs reach the rate limiter and access log.
-            - name: ARTIFACTSD_TRUSTED_PROXIES
-              value: "10.0.0.0/8"   # ← set this to your pod CIDR
+            # Peers allowed to set X-Forwarded-For/-Host/-Proto (CIDR list).
+            # Until this is set, all clients appear with the Ingress address, in
+            # the access log and to the login rate limiter. Apply
+            # networkpolicy.yaml first, then set it to your pod network (K3S
+            # default: 10.42.0.0/16): without the policy, any pod in that range
+            # could forge its client address.
+            # - name: ARTIFACTSD_TRUSTED_PROXIES
+            #   value: "10.42.0.0/16"
             # Bootstrap token: seeds the first admin API token on first boot.
             # Delete this env var (and rotate the Secret) once set up.
             - name: ARTIFACTSD_BOOTSTRAP_TOKEN
