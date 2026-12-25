@@ -201,6 +201,18 @@ kubectl rollout status deployment/artifactsd
 Set `ARTIFACTSD_BASE_URL` in the Deployment env before applying, then wire up
 an Ingress controller of your choice to the `artifactsd` Service on port 80.
 
+artifactsd ignores `X-Forwarded-*` headers until you tell it which peers to
+trust, so at first every client shows up with the Ingress controller's address.
+To see real client addresses:
+
+1. Apply [`examples/k8s/networkpolicy.yaml`](../examples/k8s/networkpolicy.yaml)
+   with the selectors set to your Ingress controller, so that no other pod can
+   connect to artifactsd. It contains a command to check that it works.
+2. Set `ARTIFACTSD_TRUSTED_PROXIES` in the Deployment to your pod network.
+
+Do not skip step 1: otherwise every pod in the trusted range can forge its
+client address, and with it evade the login rate limit.
+
 > **replicas must stay at 1** and the Deployment strategy is set to `Recreate`
 > (not `RollingUpdate`) to ensure no two pods ever write to the database
 > simultaneously. For mass distribution, front with a CDN or object-storage

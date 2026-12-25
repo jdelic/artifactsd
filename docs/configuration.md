@@ -46,6 +46,11 @@ Your proxy may either overwrite or append to `X-Forwarded-For`; both work. List
 every proxy hop that sits between the internet and artifactsd. The effective
 list is logged at startup.
 
+Every host in a trusted range can forge its client address, so list the proxies
+themselves. If their addresses change, as in Kubernetes, trust the pod network
+only together with a NetworkPolicy that lets nothing but the Ingress controller
+connect; see [`examples/k8s/networkpolicy.yaml`](../examples/k8s/networkpolicy.yaml).
+
 `--trust-proxy=true` is **deprecated**. It still works and means "trust
 loopback and the private ranges" (`127.0.0.0/8, ::1/128, 10.0.0.0/8,
 172.16.0.0/12, 192.168.0.0/16, fc00::/7`), and logs a warning at startup. If
