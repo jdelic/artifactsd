@@ -601,6 +601,8 @@ body {
      label text wraps and pushes the field to the right edge. */
   .nc-form label:not(.nc-scope) {
     flex-wrap: wrap;
+    /* A long option must not make a dropdown wider than the screen. */
+    max-width: 100%;
   }
 
   .nc-info::after {
