@@ -241,9 +241,8 @@ admin-scoped:
 POST   /api/v1/upload-requests                          create                admin
 GET    /api/v1/upload-requests                          list                  admin
 GET    /api/v1/upload-requests/{id}                     get one               admin
-PATCH  /api/v1/upload-requests/{id}                     update label/expiry/  admin
-                                                        status (e.g. closed)/
-                                                        notify_emails
+PATCH  /api/v1/upload-requests/{id}                     change settings, or   admin
+                                                        close (status=closed)
 DELETE /api/v1/upload-requests/{id}                     revoke                admin
 GET    /api/v1/upload-requests/{id}/submissions         list submissions      admin
 ```
@@ -290,6 +289,29 @@ server (see [configuration](configuration.md#email-notifications-smtp));
 otherwise a non-empty `notify_emails` is refused with `400`. `PATCH` with
 `notify_emails` replaces the list; `[]` turns notifications off. Failed or
 rejected uploads send nothing.
+
+`label` is the heading and browser-tab title of the upload page that uploaders
+see (default "Upload files"); it also names the link in lists. `description`
+is shown below it. Neither changes the uploaded files.
+
+**Editing** (`PATCH`) takes any create field; omitted fields keep their value.
+`collection` moves the link to another existing collection (`404` if it does
+not exist). `""` clears `target_folder` (collection root), `label`,
+`description` and `expires_at`, `[]` clears `notify_emails`; `0` lifts `max_files` and `max_file_size`.
+`file_metadata` replaces the stored document (send the whole document; files
+again default to private), and the same validation as on create applies, e.g.
+`allow_uploader_access` still needs public or unlisted files. `expires_at` must
+be in the future. The changes apply to uploads from then on: **files already
+uploaded stay in their collection and folder and keep the metadata they were
+uploaded with.** After a move, the new collection's own settings apply to new
+uploads, and `files_uploaded` keeps counting toward `max_files`. `PATCH
+{"status":"closed"}` only closes an active link; a closed, revoked or expired
+link keeps its status.
+
+```json
+{ "description": "Now also accepting ZIP files.", "max_files": 0,
+  "expires_at": "2026-09-01T00:00:00Z" }
+```
 
 Public routes (no auth — possession of the URL is the capability):
 

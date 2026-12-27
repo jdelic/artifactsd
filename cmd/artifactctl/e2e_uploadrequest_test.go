@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -94,6 +95,17 @@ func TestE2E_UploadRequestNotify(t *testing.T) {
 		!strings.Contains(out, "notify:     a@example.com, b@example.com") {
 		t.Errorf("show: code=%d out=%s", code, out)
 	}
+	if code, out, errOut := e.run("upload-request", "update", ur.RequestID, "--notify", "c@example.com"); code != exitOK ||
+		!strings.Contains(out, "notify:     c@example.com\n") {
+		t.Errorf("update --notify: code=%d out=%s err=%s", code, out, errOut)
+	}
+	if code, out, _ := e.run("upload-request", "update", ur.RequestID, "--label", "L"); !strings.Contains(out, "c@example.com") {
+		t.Errorf("update --label must keep the addresses: code=%d out=%s", code, out)
+	}
+	if code, out, errOut := e.run("upload-request", "update", ur.RequestID, "--notify", ""); code != exitOK ||
+		strings.Contains(out, "notify:") {
+		t.Errorf("update --notify '': code=%d out=%s err=%s", code, out, errOut)
+	}
 	if code, _, errOut := e.run("upload-request", "create", "inbox", "--notify", "nope"); code == exitOK ||
 		!strings.Contains(errOut, "invalid notification email") {
 		t.Errorf("invalid address: code=%d err=%s", code, errOut)
@@ -106,5 +118,63 @@ func TestE2E_UploadRequestNotify(t *testing.T) {
 	if code, _, errOut := plain.run("upload-request", "create", "inbox", "--notify", "a@example.com"); code == exitOK ||
 		!strings.Contains(errOut, "ARTIFACTSD_SMTP_HOST") {
 		t.Errorf("without SMTP: code=%d err=%s", code, errOut)
+	}
+}
+
+// TestE2E_UploadRequestUpdate: update changes only the flags passed, clears
+// with "" / 0 / --no-expiry, and merges metadata flags into the existing
+// file_metadata.
+func TestE2E_UploadRequestUpdate(t *testing.T) {
+	e := newE2E(t)
+	if code, _, errOut := e.run("collection", "create", "inbox"); code != exitOK {
+		t.Fatalf("create collection: code=%d err=%s", code, errOut)
+	}
+	if code, _, errOut := e.run("collection", "create", "archive"); code != exitOK {
+		t.Fatalf("create collection archive: code=%d err=%s", code, errOut)
+	}
+	code, out, errOut := e.run("--output", "json", "upload-request", "create", "inbox",
+		"--label", "Old", "--max-files", "5", "--no-index", "--expires-in", "7d", "--single-use")
+	if code != exitOK {
+		t.Fatalf("create: code=%d err=%s", code, errOut)
+	}
+	var ur apiclient.UploadRequest
+	if err := json.Unmarshal([]byte(out), &ur); err != nil {
+		t.Fatalf("create json: %v (%s)", err, out)
+	}
+
+	code, out, errOut = e.run("--output", "json", "upload-request", "update", ur.RequestID,
+		"--description", "PDF please", "--unlisted", "--allow-uploader-access",
+		"--max-files", "0", "--no-expiry", "--single-use=false", "--target-folder", "drop",
+		"--collection", "archive")
+	if code != exitOK {
+		t.Fatalf("update: code=%d err=%s", code, errOut)
+	}
+	var got apiclient.UploadRequest
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatalf("update json: %v (%s)", err, out)
+	}
+	if got.Collection != "archive" {
+		t.Errorf("collection = %q, want archive", got.Collection)
+	}
+	if got.Label == nil || *got.Label != "Old" {
+		t.Errorf("label = %v, want unchanged", got.Label)
+	}
+	if got.Description == nil || *got.Description != "PDF please" || got.TargetFolder != "drop" {
+		t.Errorf("description/folder = %v/%q", got.Description, got.TargetFolder)
+	}
+	if got.MaxFiles != nil || got.ExpiresAt != nil || got.SingleUse || !got.AllowUploaderAccess {
+		t.Errorf("max_files/expires/single_use/uploader_access = %v/%v/%v/%v",
+			got.MaxFiles, got.ExpiresAt, got.SingleUse, got.AllowUploaderAccess)
+	}
+	var compact bytes.Buffer
+	if err := json.Compact(&compact, got.FileMetadata); err != nil {
+		t.Fatalf("file_metadata: %v", err)
+	}
+	if meta := compact.String(); !strings.Contains(meta, `"unlisted"`) || !strings.Contains(meta, `"indexable":false`) {
+		t.Errorf("file_metadata = %s, want unlisted with indexable false kept", got.FileMetadata)
+	}
+
+	if code, _, _ := e.run("upload-request", "update", ur.RequestID, "--no-expiry", "--expires-in", "1d"); code == exitOK {
+		t.Error("--no-expiry with --expires-in: want a usage error")
 	}
 }

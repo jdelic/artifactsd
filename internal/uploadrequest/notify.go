@@ -134,7 +134,11 @@ func buildNotification(b *batch, to []string) *notify.Message {
 		if b.uploads > 1 {
 			w.WriteString("\n")
 		}
-		writeSubmission(&w, &b.subs[i])
+		s := &b.subs[i]
+		if s.collection != b.collection || s.folder != ur.TargetFolder {
+			fmt.Fprintf(&w, "Uploaded to: %s\n", path.Join(s.collection, s.folder))
+		}
+		writeSubmission(&w, s)
 	}
 	if more := b.files - b.listed; more > 0 {
 		fmt.Fprintf(&w, "\n%d more files are not listed here.\n", more)
@@ -177,7 +181,7 @@ func (h *Handler) notifySubmission(ctx context.Context, ur *store.UploadRequest,
 			url: url, reason: reason,
 		})
 	}
-	h.digest.add(ur, c.Name, submission{id: submissionID, at: time.Now(), files: list})
+	h.digest.add(ur, c.Name, &submission{id: submissionID, at: time.Now(), files: list})
 }
 
 // currentRecipients re-reads a link's recipients, which may have changed since
