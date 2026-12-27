@@ -42,7 +42,13 @@
           <option value="public"{{if eq .FileVisibility "public"}} selected{{end}}>public</option>
         </select>
       </label>
-      <span class="nc-warn">Public: anyone with the link can publish content on this site. Prefer private or unlisted.</span>
+      <dl class="nc-levels">
+        <dt>private</dt><dd>Only admins, API tokens that can read the collection, and share links you create.</dd>
+        <dt>protected</dt><dd>Only people who sign in as required by the target folder or collection. If neither requires a sign-in, nobody can open the files.</dd>
+        <dt>unlisted</dt><dd>Anyone who knows a file's URL. Not shown in directory listings, sitemaps or indexes.</dd>
+        <dt>public</dt><dd>Anyone, and shown in directory listings. <b>Anyone who has the upload link can then publish on this site.</b></dd>
+      </dl>
+      <p class="nc-hint nc-form-wide">If the collection or a parent folder is private, the files are private whatever you choose here.</p>
       {{if .SMTPEnabled}}
       <label>Notify emails {{template "nc_info" "Comma-separated addresses that get an email each time an upload through this link completes. The email lists the uploaded files, with a link to each file that can be opened by URL (public or unlisted, or protected with credentials configured). Private files are listed without a link."}}
         <input type="text" name="notify_emails" value="{{.NotifyEmails}}" placeholder="alice@example.com, bob@example.com (optional)"></label>

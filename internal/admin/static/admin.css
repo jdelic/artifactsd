@@ -444,6 +444,29 @@ body {
   padding: 4px 8px;
 }
 
+/* What each choice of a dropdown means, listed below it. */
+.nc-levels {
+  flex-basis: 100%;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 12px;
+  margin: 0;
+  font-size: 18px;
+}
+
+.nc-levels dt {
+  color: var(--nc-cyan-bright);
+}
+
+.nc-levels dd {
+  margin: 0;
+}
+
+.nc-levels b {
+  color: var(--nc-yellow);
+  font-weight: normal;
+}
+
 /* Expiry mechanisms grouped in a labeled sub-panel with enable toggles
    (artifactsd-a0f). */
 .nc-expiry-group {
@@ -572,6 +595,12 @@ body {
   .nc-upload input[type="file"] {
     min-width: 0;
     max-width: 100%;
+  }
+
+  /* A field that doesn't fit next to its label goes below it. Otherwise the
+     label text wraps and pushes the field to the right edge. */
+  .nc-form label:not(.nc-scope) {
+    flex-wrap: wrap;
   }
 
   .nc-info::after {
