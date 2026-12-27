@@ -35,14 +35,14 @@
   </div>
   {{else if .Error}}<div class="nc-error">{{.Error}}</div>{{end}}
   <div class="nc-panel" data-label="Grants">
-    <table class="nc-table">
+    <table class="nc-table nc-table-fields">
       <tr><th>Collection</th><th>Scopes {{template "scopes_info"}}</th><th>Granted</th><th></th></tr>
       {{range .Grants}}
       <tr>
-        <td><a href="{{$.AdminPath}}/collections/{{.Collection}}/shares">{{.Collection}}</a></td>
-        <td>{{.Scopes}}</td>
-        <td>{{.CreatedAt}}</td>
-        <td>
+        <td class="nc-title"><a href="{{$.AdminPath}}/collections/{{.Collection}}/shares">{{.Collection}}</a></td>
+        <td data-label="Scopes">{{.Scopes}}</td>
+        <td data-label="Granted">{{.CreatedAt}}</td>
+        <td class="nc-actions">
           <form class="nc-inline-form" hx-post="{{$.AdminPath}}/tokens/{{$.TokenID}}/grants/{{.Collection}}/remove"
                 hx-target="#tokengrants-panel" hx-swap="outerHTML" hx-confirm="Remove the grant on {{.Collection}}?">
             <button class="nc-button" type="submit">Remove</button>

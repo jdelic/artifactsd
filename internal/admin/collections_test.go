@@ -277,7 +277,7 @@ func TestCollectionsList_ShowsExpiry(t *testing.T) {
 	}
 	_, keep, found := strings.Cut(body, ">keep<")
 	keep, _, _ = strings.Cut(keep, "</tr>")
-	if !found || !strings.Contains(keep, "<td>—</td>") {
+	if !found || !strings.Contains(keep, ">—</td>") {
 		t.Errorf("keep never expires and should show —:\n%s", keep)
 	}
 }

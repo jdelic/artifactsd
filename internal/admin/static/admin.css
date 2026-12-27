@@ -258,6 +258,10 @@ body {
   padding: 0;
 }
 
+.nc-rowlinks a {
+  white-space: nowrap;
+}
+
 .nc-inline-form {
   display: inline;
 }
@@ -575,11 +579,170 @@ body {
     padding: 12px 8px;
   }
 
-  /* Wide listings stay usable by scrolling within the panel, never the page. */
-  .nc-table {
+  /* Listings become a stack of entries: a table squeezed to phone width is
+     unreadable. The cells' classes and data attributes in the templates say
+     where each one goes; they have no effect on wider screens.
+
+     Both layouts: .nc-title (heading) and .nc-actions (links left, buttons
+     right).
+     .nc-table-compact: .nc-side sits right of the title. .nc-first and
+     .nc-more form one line below, with data-pre/data-post as wording around
+     the value. .nc-line gets a line of its own. .nc-none (no value) is hidden.
+     .nc-table-fields: every other cell is a line labelled with data-label. */
+  .nc-table,
+  .nc-table tbody {
     display: block;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Every cell starts with 14px of padding, which holds the dot between two
+     details. Shifting the row by as much clips the dot at the start of a line. */
+  .nc-table {
+    overflow-x: clip;
+  }
+
+  .nc-table tr {
+    margin-left: -14px;
+    display: flex;
+    flex-wrap: wrap;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--nc-cyan);
+  }
+
+  .nc-table tr:last-child {
+    border-bottom: 0;
+  }
+
+  /* The header row. */
+  .nc-table tr:first-child {
+    display: none;
+  }
+
+  .nc-table td {
+    order: 4;
+    min-width: 0;
+    max-width: 100%;
+    padding: 0 0 0 14px;
+    border: 0;
+  }
+
+  .nc-table .nc-title {
+    order: 1;
+    /* Not 0: the 100% wide line break below would fit next to it. */
+    flex: 1 1 1px;
+    font-size: 24px;
+  }
+
+  .nc-table .nc-side {
+    order: 2;
+    flex: none;
+    color: var(--nc-cyan-bright);
+  }
+
+  /* Ends the title line. */
+  .nc-table tr::before {
+    content: "";
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .nc-table .nc-first,
+  .nc-table .nc-more,
+  .nc-table .nc-line {
+    font-size: 18px;
+    color: #d0d0d0;
+  }
+
+  .nc-table .nc-first::before,
+  .nc-table .nc-line::before {
+    content: attr(data-pre);
+  }
+
+  .nc-table .nc-more {
+    /* The dot. */
+    background: radial-gradient(circle, #d0d0d0 1.5px, transparent 2px) 0 45% / 14px 14px no-repeat;
+  }
+
+  .nc-table .nc-more::before {
+    content: attr(data-pre);
+  }
+
+  .nc-table .nc-more::after {
+    content: attr(data-post);
+  }
+
+  .nc-table .nc-line {
+    order: 5;
+    flex-basis: 100%;
+  }
+
+  .nc-table .nc-none {
+    display: none;
+  }
+
+  .nc-table .nc-expiry-source {
+    display: inline;
+  }
+
+  .nc-table .nc-expiry-source::before {
+    content: " (";
+  }
+
+  .nc-table .nc-expiry-source::after {
+    content: ")";
+  }
+
+  .nc-table-fields td[data-label] {
+    position: relative;
+    flex-basis: 100%;
+    margin-top: 4px;
+    padding-left: 118px;
+  }
+
+  .nc-table-fields td[data-label]::before {
+    content: attr(data-label);
+    position: absolute;
+    left: 14px;
+    color: var(--nc-cyan-bright);
+    font-size: 18px;
+  }
+
+  .nc-table .nc-actions {
+    order: 6;
+    flex-basis: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .nc-table .nc-rowlinks {
+    display: flex;
+    gap: 14px;
+    margin-right: auto;
+  }
+
+  .nc-table .nc-rowlinks a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .nc-table .nc-actions .nc-button {
+    padding: 6px 10px;
+    min-height: 44px;
+  }
+
+  /* The share link goes on its own line above the links and buttons. */
+  .nc-table .nc-sharecell {
+    display: contents;
+  }
+
+  .nc-table .nc-sharecell .nc-saved,
+  .nc-table .nc-sharecell .nc-error {
+    order: -1;
+    flex-basis: 100%;
+    font-size: 18px;
   }
 
   /* File paths, share URLs, hashes: break anywhere rather than force width. */

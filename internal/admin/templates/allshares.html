@@ -1,16 +1,16 @@
 {{define "allshares"}}
 <div id="allshares-panel" class="nc-panel" data-label="All shares">
-  <table class="nc-table">
+  <table class="nc-table nc-table-compact">
     <tr><th>Collection</th><th>Share URL</th><th>Target</th><th>Created</th><th>Expires</th><th>Status</th><th></th></tr>
     {{range .Shares}}
     <tr>
-      <td><a href="{{$.AdminPath}}/collections/{{.Collection}}/shares">{{.Collection}}</a></td>
-      <td><a href="{{.URL}}" target="_blank" rel="noopener">{{.ShareID}}</a></td>
-      <td>{{if .TargetPath}}{{.TargetPath}}{{else}}(whole collection){{end}}</td>
-      <td>{{.CreatedAt}}</td>
-      <td>{{if .ExpiresAt}}{{.ExpiresAt}}{{else}}—{{end}}</td>
-      <td>{{if .Revoked}}revoked{{else}}active{{end}}</td>
-      <td>
+      <td class="nc-first"><a href="{{$.AdminPath}}/collections/{{.Collection}}/shares">{{.Collection}}</a></td>
+      <td class="nc-title"><a href="{{.URL}}" target="_blank" rel="noopener">{{.ShareID}}</a></td>
+      <td class="nc-more">{{if .TargetPath}}{{.TargetPath}}{{else}}(whole collection){{end}}</td>
+      <td class="nc-more" data-pre="created ">{{.CreatedAt}}</td>
+      <td class="nc-more{{if not .ExpiresAt}} nc-none{{end}}" data-pre="until ">{{if .ExpiresAt}}{{.ExpiresAt}}{{else}}—{{end}}</td>
+      <td class="nc-side">{{if .Revoked}}revoked{{else}}active{{end}}</td>
+      <td class="nc-actions">
         {{if not .Revoked}}
         <form class="nc-inline-form" hx-post="{{$.AdminPath}}/shares/{{.ShareID}}/revoke"
               hx-target="#allshares-panel" hx-swap="outerHTML" hx-confirm="Revoke this share?">

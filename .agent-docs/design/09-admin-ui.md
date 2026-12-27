@@ -65,6 +65,16 @@ decision E1 ("simple beats complex here").
 | Audit log (top-level menu) | filter by action/date; deletions, admin actions, **and authenticated access to protected objects** (`object.access`, decision N6); DB-backed |
 | Maintenance | trigger cleanup, view janitor stats |
 
+In every listing, links open a page and buttons change something. The metadata
+link is always called "Edit metadata".
+
+On narrow screens (up to 780px) a listing is shown as a stack of entries instead
+of columns, with CSS only. `nc-table-compact` shows the name and status, one line
+of details, then the links and buttons; it is used for things you look up by name
+(collections, folders, files, shares, upload links). `nc-table-fields` shows every
+field with its name; it is used for tokens, grants and the audit log. A new column
+needs a class or `data-label` for this; `static/admin.css` lists them.
+
 (No operational access-log screen: public/served-request logs stream to stdout,
 decision F5 — only restricted-content access is in the DB audit log. OIDC/admin
 auth is env-configured, not edited in the UI.)
