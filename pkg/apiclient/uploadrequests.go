@@ -15,6 +15,7 @@ type UploadRequest struct {
 	TargetFolder         string          `json:"target_folder"`
 	Label                *string         `json:"label,omitempty"`
 	Description          *string         `json:"description,omitempty"`
+	Style                string          `json:"style,omitempty"`
 	FileMetadata         json.RawMessage `json:"file_metadata,omitempty"`
 	AllowUploaderAccess  bool            `json:"allow_uploader_access"`
 	SingleUse            bool            `json:"single_use"`
@@ -45,6 +46,7 @@ type CreateUploadRequestRequest struct {
 	TargetFolder         string          `json:"target_folder,omitempty"`
 	Label                *string         `json:"label,omitempty"`
 	Description          *string         `json:"description,omitempty"`
+	Style                string          `json:"style,omitempty"` // "modern" (default) or "retro"
 	FileMetadata         json.RawMessage `json:"file_metadata,omitempty"`
 	AllowUploaderAccess  bool            `json:"allow_uploader_access,omitempty"`
 	SingleUse            bool            `json:"single_use,omitempty"`
@@ -66,6 +68,7 @@ type PatchUploadRequestRequest struct {
 	TargetFolder         *string         `json:"target_folder,omitempty"`
 	Label                *string         `json:"label,omitempty"`
 	Description          *string         `json:"description,omitempty"`
+	Style                *string         `json:"style,omitempty"`
 	FileMetadata         json.RawMessage `json:"file_metadata,omitempty"`
 	AllowUploaderAccess  *bool           `json:"allow_uploader_access,omitempty"`
 	SingleUse            *bool           `json:"single_use,omitempty"`

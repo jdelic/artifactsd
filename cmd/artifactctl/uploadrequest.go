@@ -34,6 +34,7 @@ func (a *app) newUploadRequestCreateCmd() *cobra.Command {
 		targetFolder         string
 		label                string
 		description          string
+		style                string
 		allowUploaderAccess  bool
 		singleUse            bool
 		useSubmissionFolders bool
@@ -70,6 +71,7 @@ configured (ARTIFACTSD_SMTP_HOST, ARTIFACTSD_SMTP_FROM).`,
 			req := apiclient.CreateUploadRequestRequest{
 				Collection:           args[0],
 				TargetFolder:         targetFolder,
+				Style:                style,
 				AllowUploaderAccess:  allowUploaderAccess,
 				SingleUse:            singleUse,
 				UseSubmissionFolders: useSubmissionFolders,
@@ -121,6 +123,7 @@ configured (ARTIFACTSD_SMTP_HOST, ARTIFACTSD_SMTP_FROM).`,
 	f.StringVar(&targetFolder, "target-folder", "", "destination folder path inside the collection")
 	f.StringVar(&label, "label", "", labelFlagHelp)
 	f.StringVar(&description, "description", "", descriptionFlagHelp)
+	f.StringVar(&style, "style", "", styleFlagHelp+" (default modern)")
 	f.BoolVar(&allowUploaderAccess, "allow-uploader-access", false, "show file URLs to uploaders (public/unlisted files only)")
 	f.BoolVar(&singleUse, "single-use", false, "auto-close the link after the first successful submission")
 	f.BoolVar(&useSubmissionFolders, "use-submission-folders", false, "store each submission in a unique subfolder")
@@ -144,6 +147,7 @@ const (
 		"also names the link in lists (default page heading: \"Upload files\")"
 	notifyFlagHelp      = "comma-separated email addresses notified when an upload completes (server needs SMTP)"
 	descriptionFlagHelp = "text shown below the label on the upload page, e.g. what to upload"
+	styleFlagHelp       = "look of the upload page: modern (plain card layout) or retro (the admin UI's terminal look)"
 )
 
 // splitEmails splits a --notify value; the server validates the addresses.
@@ -163,6 +167,7 @@ func (a *app) newUploadRequestUpdateCmd() *cobra.Command {
 		targetFolder         string
 		label                string
 		description          string
+		style                string
 		allowUploaderAccess  bool
 		singleUse            bool
 		useSubmissionFolders bool
@@ -210,6 +215,9 @@ their collection and folder and keep the metadata they were uploaded with.`,
 			}
 			if f.Changed("description") {
 				req.Description = &description
+			}
+			if f.Changed("style") {
+				req.Style = &style
 			}
 			if f.Changed("allow-uploader-access") {
 				req.AllowUploaderAccess = &allowUploaderAccess
@@ -285,6 +293,7 @@ their collection and folder and keep the metadata they were uploaded with.`,
 	f.StringVar(&targetFolder, "target-folder", "", "destination folder path inside the collection (\"\" = collection root)")
 	f.StringVar(&label, "label", "", labelFlagHelp)
 	f.StringVar(&description, "description", "", descriptionFlagHelp)
+	f.StringVar(&style, "style", "", styleFlagHelp)
 	f.BoolVar(&allowUploaderAccess, "allow-uploader-access", false, "show file URLs to uploaders (public/unlisted files only)")
 	f.BoolVar(&singleUse, "single-use", false, "auto-close the link after the next successful submission")
 	f.BoolVar(&useSubmissionFolders, "use-submission-folders", false, "store each submission in a unique subfolder")
@@ -497,6 +506,9 @@ func (a *app) renderUploadRequest(ur *apiclient.UploadRequest, textMsg string) e
 	}
 	if ur.Description != nil {
 		a.printf("description: %s\n", *ur.Description)
+	}
+	if ur.Style != "" {
+		a.printf("style:      %s\n", ur.Style)
 	}
 	a.printf("single_use: %v\n", ur.SingleUse)
 	a.printf("overwrite:  %v\n", ur.AllowOverwrite)

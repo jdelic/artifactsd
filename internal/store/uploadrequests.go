@@ -11,7 +11,7 @@ import (
 const uploadRequestCols = `id, request_id, collection_id, target_folder, label, description,
 	file_metadata, allow_uploader_access, single_use, use_submission_folders,
 	max_files, max_file_size, files_uploaded, status, created_at, expires_at, revoked_at, last_used_at,
-	allow_overwrite, notify_emails`
+	allow_overwrite, notify_emails, style`
 
 func scanUploadRequest(row interface{ Scan(...any) error }) (*UploadRequest, error) {
 	var (
@@ -33,7 +33,7 @@ func scanUploadRequest(row interface{ Scan(...any) error }) (*UploadRequest, err
 		&ur.AllowUploaderAccess, &ur.SingleUse, &ur.UseSubmissionFolders,
 		&maxFiles, &maxFileSize, &ur.FilesUploaded,
 		&ur.Status, &created, &expires, &revoked, &lastUsed,
-		&ur.AllowOverwrite, &notify,
+		&ur.AllowOverwrite, &notify, &ur.Style,
 	); err != nil {
 		return nil, err
 	}
@@ -73,20 +73,23 @@ func (s *Store) CreateUploadRequest(ctx context.Context, ur *UploadRequest) erro
 	if ur.Status == "" {
 		ur.Status = UploadRequestActive
 	}
+	if ur.Style == "" {
+		ur.Style = UploadPageModern
+	}
 	res, err := s.db.sql.ExecContext(
 		ctx,
 		`INSERT INTO upload_requests
 			(request_id, collection_id, target_folder, label, description, file_metadata,
 			 allow_uploader_access, single_use, use_submission_folders,
 			 max_files, max_file_size, files_uploaded, status, created_at, expires_at,
-			 allow_overwrite, notify_emails)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`,
+			 allow_overwrite, notify_emails, style)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)`,
 		ur.RequestID, ur.CollectionID, ur.TargetFolder,
 		ur.Label, ur.Description, defaultJSON(ur.FileMetadata),
 		boolToInt(ur.AllowUploaderAccess), boolToInt(ur.SingleUse), boolToInt(ur.UseSubmissionFolders),
 		ur.MaxFiles, ur.MaxFileSize,
 		ur.Status, fmtTime(ur.CreatedAt), fmtTimePtr(ur.ExpiresAt),
-		boolToInt(ur.AllowOverwrite), strings.Join(ur.NotifyEmails, ","),
+		boolToInt(ur.AllowOverwrite), strings.Join(ur.NotifyEmails, ","), ur.Style,
 	)
 	if err != nil {
 		return err
@@ -149,8 +152,8 @@ func (s *Store) ListUploadRequests(ctx context.Context, collectionID *int64) ([]
 }
 
 // UpdateUploadRequest saves the settings of an upload request: collection,
-// target folder, label, description, file metadata, behavior toggles, limits
-// and expiry. It never writes status, revoked_at or files_uploaded, so an edit
+// target folder, label, description, page style, file metadata, behavior
+// toggles, limits and expiry. It never writes status, revoked_at or files_uploaded, so an edit
 // cannot reopen a link that a concurrent upload closed (single_use) or that was
 // revoked; use CloseUploadRequest to change the status. Files already uploaded
 // stay where they are and keep the metadata they were stored with:
@@ -162,12 +165,12 @@ func (s *Store) UpdateUploadRequest(ctx context.Context, ur *UploadRequest) erro
 		 SET collection_id = ?, target_folder = ?, label = ?, description = ?, file_metadata = ?,
 		     allow_uploader_access = ?, single_use = ?, use_submission_folders = ?,
 		     allow_overwrite = ?, max_files = ?, max_file_size = ?, expires_at = ?,
-		     notify_emails = ?
+		     notify_emails = ?, style = ?
 		 WHERE request_id = ?`,
 		ur.CollectionID, ur.TargetFolder, ur.Label, ur.Description, defaultJSON(ur.FileMetadata),
 		boolToInt(ur.AllowUploaderAccess), boolToInt(ur.SingleUse), boolToInt(ur.UseSubmissionFolders),
 		boolToInt(ur.AllowOverwrite), ur.MaxFiles, ur.MaxFileSize, fmtTimePtr(ur.ExpiresAt),
-		strings.Join(ur.NotifyEmails, ","),
+		strings.Join(ur.NotifyEmails, ","), ur.Style,
 		ur.RequestID,
 	)
 	if err != nil {
