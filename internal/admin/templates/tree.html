@@ -2,82 +2,82 @@
 
 {{define "tree_panel"}}
 <div id="tree-panel">
-  <div class="nc-panel" data-label="Path">
-    <div class="nc-breadcrumb">
-      {{range $i, $b := .Breadcrumb}}{{if $i}}<span class="nc-breadcrumb-sep">/</span>{{end}}<a href="{{$.AdminPath}}/collections/{{$.Collection}}/tree?path={{$b.Path}}">{{$b.Name}}</a>{{end}}
+    <div class="nc-panel" data-label="Path">
+        <div class="nc-breadcrumb">
+            {{range $i, $b := .Breadcrumb}}{{if $i}}<span class="nc-breadcrumb-sep">/</span>{{end}}<a href="{{$.AdminPath}}/collections/{{$.Collection}}/tree?path={{$b.Path}}">{{$b.Name}}</a>{{end}}
+        </div>
+        {{if .Error}}<div class="nc-error">{{.Error}}</div>{{end}}
+        <a href="{{.AdminPath}}/collections/{{.Collection}}/meta?path={{.Dir}}">Edit metadata</a>
+        {{template "share_cell" (sharecell .AdminPath .Collection .Dir .DirShared .DirShareURL)}}
     </div>
-    {{if .Error}}<div class="nc-error">{{.Error}}</div>{{end}}
-    <a href="{{.AdminPath}}/collections/{{.Collection}}/meta?path={{.Dir}}">Edit metadata</a>
-    {{template "share_cell" (sharecell .AdminPath .Collection .Dir .DirShared .DirShareURL)}}
-  </div>
 
-  <div class="nc-panel" data-label="Upload">
-    <p class="nc-sortbar">Uploading into <b>{{if .Dir}}{{.Dir}}/{{else}}(collection root){{end}}</b>. Add a subfolder to create it — intermediate folders are created automatically. Pick several files at once to upload them together; the subfolder stays filled in for the next upload.</p>
-    <form class="nc-form nc-upload nc-large-upload" data-admin-path="{{.AdminPath}}" data-collection="{{.Collection}}" data-dir="{{.Dir}}">
-      <label>Subfolder <input type="text" name="subdir" placeholder="(optional) reports/q3"></label>
-      <input type="file" name="file" multiple required data-shortcut="u" data-shortcut-action="focus">
-      <button class="nc-button" type="submit">Upload</button>
-      <progress class="nc-upload-progress" value="0" max="100" hidden></progress>
-      <span class="nc-upload-status"></span>
-    </form>
-  </div>
+    <div class="nc-panel" data-label="Upload">
+        <p class="nc-sortbar">Uploading into <b>{{if .Dir}}{{.Dir}}/{{else}}(collection root){{end}}</b>. Add a subfolder to create it — intermediate folders are created automatically. Pick several files at once to upload them together; the subfolder stays filled in for the next upload.</p>
+        <form class="nc-form nc-upload nc-large-upload" data-admin-path="{{.AdminPath}}" data-collection="{{.Collection}}" data-dir="{{.Dir}}">
+            <label>Subfolder <input type="text" name="subdir" placeholder="(optional) reports/q3"></label>
+            <input type="file" name="file" multiple required data-shortcut="u" data-shortcut-action="focus">
+            <button class="nc-button" type="submit">Upload</button>
+            <progress class="nc-upload-progress" value="0" max="100" hidden></progress>
+            <span class="nc-upload-status"></span>
+        </form>
+    </div>
 
-  <div class="nc-panel" data-label="Folders">
-    <table class="nc-table nc-table-compact">
-      <tr><th>Name</th><th>Expires</th><th></th></tr>
-      {{range .Folders}}
-      <tr>
-        <td class="nc-title"><a href="{{$.AdminPath}}/collections/{{$.Collection}}/tree?path={{.Path}}">{{.Name}}/</a>{{template "sandbox_badge" .Sandbox}}</td>
-        <td class="nc-first{{if not .Expires}} nc-none{{end}}" data-pre="until ">{{if .Expires}}{{.Expires}}<span class="nc-expiry-source">{{.ExpiresSource}}</span>{{else}}—{{end}}</td>
-        <td class="nc-actions">
-          <span class="nc-rowlinks"><a href="{{$.AdminPath}}/collections/{{$.Collection}}/meta?path={{.Path}}">Edit metadata</a></span>
-          {{template "share_cell" (sharecell $.AdminPath $.Collection .Path .Shared .ShareURL)}}
-          <form class="nc-inline-form" hx-post="{{$.AdminPath}}/collections/{{$.Collection}}/delete-folder/{{.Path}}"
-                hx-target="#tree-panel" hx-swap="outerHTML"
-                hx-confirm="Delete folder &quot;{{.Name}}&quot; and everything in it? This cannot be undone.">
-            <input type="hidden" name="dir" value="{{$.Dir}}">
-            <button class="nc-button" type="submit">Delete</button>
-          </form>
-        </td>
-      </tr>
-      {{else}}
-      <tr><td colspan="3">No folders.</td></tr>
-      {{end}}
-    </table>
-  </div>
+    <div class="nc-panel" data-label="Folders">
+        <table class="nc-table nc-table-compact">
+            <tr><th>Name</th><th>Expires</th><th></th></tr>
+            {{range .Folders}}
+            <tr>
+                <td class="nc-title"><a href="{{$.AdminPath}}/collections/{{$.Collection}}/tree?path={{.Path}}">{{.Name}}/</a>{{template "sandbox_badge" .Sandbox}}</td>
+                <td class="nc-first{{if not .Expires}} nc-none{{end}}" data-pre="until ">{{if .Expires}}{{.Expires}}<span class="nc-expiry-source">{{.ExpiresSource}}</span>{{else}}—{{end}}</td>
+                <td class="nc-actions">
+                    <span class="nc-rowlinks"><a href="{{$.AdminPath}}/collections/{{$.Collection}}/meta?path={{.Path}}">Edit metadata</a></span>
+                    {{template "share_cell" (sharecell $.AdminPath $.Collection .Path .Shared .ShareURL)}}
+                    <form class="nc-inline-form" hx-post="{{$.AdminPath}}/collections/{{$.Collection}}/delete-folder/{{.Path}}"
+                          hx-target="#tree-panel" hx-swap="outerHTML"
+                          hx-confirm="Delete folder &quot;{{.Name}}&quot; and everything in it? This cannot be undone.">
+                        <input type="hidden" name="dir" value="{{$.Dir}}">
+                        <button class="nc-button" type="submit">Delete</button>
+                    </form>
+                </td>
+            </tr>
+            {{else}}
+            <tr><td colspan="3">No folders.</td></tr>
+            {{end}}
+        </table>
+    </div>
 
-  <div class="nc-panel" data-label="Files">
-    <table class="nc-table nc-table-compact">
-      <tr><th>Name</th><th>Size</th><th>Content-Type</th><th>Expires</th><th></th></tr>
-      {{range .Files}}
-      <tr>
-        <td class="nc-title"><a href="{{.ViewURL}}" target="_blank" rel="noopener">{{.Name}}</a>{{template "sandbox_badge" .Sandbox}}</td>
-        <td class="nc-side">{{.Size}}</td>
-        <td class="nc-first">{{.ContentType}}</td>
-        <td class="nc-more{{if not .Expires}} nc-none{{end}}" data-pre="until ">{{if .Expires}}{{.Expires}}<span class="nc-expiry-source">{{.ExpiresSource}}</span>{{else}}—{{end}}</td>
-        <td class="nc-actions">
-          <span class="nc-rowlinks"><a href="{{$.AdminPath}}/collections/{{$.Collection}}/meta?path={{.Path}}">Edit metadata</a></span>
-          {{template "share_cell" (sharecell $.AdminPath $.Collection .Path .Shared .ShareURL)}}
-          {{if eq .Sandbox "awaiting_approval"}}
-          <form class="nc-inline-form" hx-post="{{$.AdminPath}}/collections/{{$.Collection}}/approve-content/{{.Path}}"
-                hx-target="#tree-panel" hx-swap="outerHTML"
-                hx-confirm="Approve the current content of &quot;{{.Name}}&quot; to run without the sandbox? Its scripts will be able to act on this site.">
-            <input type="hidden" name="dir" value="{{$.Dir}}">
-            <button class="nc-button" type="submit">Approve unsandboxed</button>
-          </form>
-          {{end}}
-          <form class="nc-inline-form" hx-post="{{$.AdminPath}}/collections/{{$.Collection}}/delete-file/{{.Path}}"
-                hx-target="#tree-panel" hx-swap="outerHTML"
-                hx-confirm="Delete file &quot;{{.Name}}&quot;? This cannot be undone.">
-            <input type="hidden" name="dir" value="{{$.Dir}}">
-            <button class="nc-button" type="submit">Delete</button>
-          </form>
-        </td>
-      </tr>
-      {{else}}
-      <tr><td colspan="5">No files.</td></tr>
-      {{end}}
-    </table>
-  </div>
+    <div class="nc-panel" data-label="Files">
+        <table class="nc-table nc-table-compact">
+            <tr><th>Name</th><th>Size</th><th>Content-Type</th><th>Expires</th><th></th></tr>
+            {{range .Files}}
+            <tr>
+                <td class="nc-title"><a href="{{.ViewURL}}" target="_blank" rel="noopener">{{.Name}}</a>{{template "sandbox_badge" .Sandbox}}</td>
+                <td class="nc-side">{{.Size}}</td>
+                <td class="nc-first">{{.ContentType}}</td>
+                <td class="nc-more{{if not .Expires}} nc-none{{end}}" data-pre="until ">{{if .Expires}}{{.Expires}}<span class="nc-expiry-source">{{.ExpiresSource}}</span>{{else}}—{{end}}</td>
+                <td class="nc-actions">
+                    <span class="nc-rowlinks"><a href="{{$.AdminPath}}/collections/{{$.Collection}}/meta?path={{.Path}}">Edit metadata</a></span>
+                    {{template "share_cell" (sharecell $.AdminPath $.Collection .Path .Shared .ShareURL)}}
+                    {{if eq .Sandbox "awaiting_approval"}}
+                    <form class="nc-inline-form" hx-post="{{$.AdminPath}}/collections/{{$.Collection}}/approve-content/{{.Path}}"
+                          hx-target="#tree-panel" hx-swap="outerHTML"
+                          hx-confirm="Approve the current content of &quot;{{.Name}}&quot; to run without the sandbox? Its scripts will be able to act on this site.">
+                        <input type="hidden" name="dir" value="{{$.Dir}}">
+                        <button class="nc-button" type="submit">Approve unsandboxed</button>
+                    </form>
+                    {{end}}
+                    <form class="nc-inline-form" hx-post="{{$.AdminPath}}/collections/{{$.Collection}}/delete-file/{{.Path}}"
+                          hx-target="#tree-panel" hx-swap="outerHTML"
+                          hx-confirm="Delete file &quot;{{.Name}}&quot;? This cannot be undone.">
+                        <input type="hidden" name="dir" value="{{$.Dir}}">
+                        <button class="nc-button" type="submit">Delete</button>
+                    </form>
+                </td>
+            </tr>
+            {{else}}
+            <tr><td colspan="5">No files.</td></tr>
+            {{end}}
+        </table>
+    </div>
 </div>
 {{end}}

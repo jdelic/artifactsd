@@ -2,46 +2,46 @@
 
 {{define "shares_panel"}}
 <div id="shares-panel">
-  <div class="nc-panel" data-label="Create share">
-    <form class="nc-form" hx-post="{{.AdminPath}}/collections/{{.Collection}}/shares" hx-target="#shares-panel" hx-swap="outerHTML">
-      <label>Target path <input type="text" name="target_path" placeholder="(whole collection)" data-shortcut="c" data-shortcut-action="focus"></label>
-      <label>Expires in <input type="text" name="expires_in" placeholder="7d (optional)"></label>
-      <button class="nc-button" type="submit">Create</button>
-    </form>
-    {{if .Error}}<div class="nc-error">{{.Error}}</div>{{end}}
-    {{if .NewURL}}<div class="nc-saved">created: <code>{{.NewURL}}</code></div>{{end}}
-  </div>
-  <div class="nc-panel" data-label="Shares">
-    <table class="nc-table nc-table-compact">
-      <tr><th>Share URL</th><th>Target</th><th>Created</th><th>Expires</th><th></th></tr>
-      {{range .Shares}}
-      <tr>
-        <td class="nc-title"><a href="{{.URL}}" target="_blank" rel="noopener">{{.ShareID}}</a></td>
-        <td class="nc-first">{{if .TargetPath}}{{.TargetPath}}{{else}}(whole collection){{end}}</td>
-        <td class="nc-more" data-pre="created ">{{.CreatedAt}}</td>
-        <td class="nc-more{{if not .ExpiresAt}} nc-none{{end}}" data-pre="until ">{{.ExpiresAt}}</td>
-        <td class="nc-actions">
-          <form class="nc-inline-form" hx-post="{{$.AdminPath}}/collections/{{$.Collection}}/shares/{{.ShareID}}/revoke"
-                hx-target="#shares-panel" hx-swap="outerHTML" hx-confirm="Revoke this share?">
-            <button class="nc-button" type="submit">Revoke</button>
-          </form>
-        </td>
-      </tr>
-      {{else}}
-      <tr><td colspan="5">No shares yet.</td></tr>
-      {{end}}
-    </table>
-  </div>
-  <div class="nc-panel" data-label="Token grants">
-    <table class="nc-table nc-table-fields">
-      <tr><th>Restricted token</th><th>Scopes on this collection {{template "scopes_info"}}</th><th>Status</th></tr>
-      {{range .Grants}}
-      <tr><td class="nc-title"><a href="{{$.AdminPath}}/tokens/{{.TokenID}}/grants">{{.Token}}</a></td><td data-label="Scopes">{{.Scopes}}</td><td data-label="Status">{{if .Revoked}}revoked{{else}}active{{end}}</td></tr>
-      {{else}}
-      <tr><td colspan="3">No restricted tokens are granted this collection.</td></tr>
-      {{end}}
-    </table>
-    <p class="nc-hint">Unrestricted tokens reach every collection. Manage a token's grants from its grants page (follow its name, or go to <a href="{{.AdminPath}}/tokens">Tokens</a>).</p>
-  </div>
+    <div class="nc-panel" data-label="Create share">
+        <form class="nc-form" hx-post="{{.AdminPath}}/collections/{{.Collection}}/shares" hx-target="#shares-panel" hx-swap="outerHTML">
+            <label>Target path <input type="text" name="target_path" placeholder="(whole collection)" data-shortcut="c" data-shortcut-action="focus"></label>
+            <label>Expires in <input type="text" name="expires_in" placeholder="7d (optional)"></label>
+            <button class="nc-button" type="submit">Create</button>
+        </form>
+        {{if .Error}}<div class="nc-error">{{.Error}}</div>{{end}}
+        {{if .NewURL}}<div class="nc-saved">created: <code>{{.NewURL}}</code></div>{{end}}
+    </div>
+    <div class="nc-panel" data-label="Shares">
+        <table class="nc-table nc-table-compact">
+            <tr><th>Share URL</th><th>Target</th><th>Created</th><th>Expires</th><th></th></tr>
+            {{range .Shares}}
+            <tr>
+                <td class="nc-title"><a href="{{.URL}}" target="_blank" rel="noopener">{{.ShareID}}</a></td>
+                <td class="nc-first">{{if .TargetPath}}{{.TargetPath}}{{else}}(whole collection){{end}}</td>
+                <td class="nc-more" data-pre="created ">{{.CreatedAt}}</td>
+                <td class="nc-more{{if not .ExpiresAt}} nc-none{{end}}" data-pre="until ">{{.ExpiresAt}}</td>
+                <td class="nc-actions">
+                    <form class="nc-inline-form" hx-post="{{$.AdminPath}}/collections/{{$.Collection}}/shares/{{.ShareID}}/revoke"
+                          hx-target="#shares-panel" hx-swap="outerHTML" hx-confirm="Revoke this share?">
+                        <button class="nc-button" type="submit">Revoke</button>
+                    </form>
+                </td>
+            </tr>
+            {{else}}
+            <tr><td colspan="5">No shares yet.</td></tr>
+            {{end}}
+        </table>
+    </div>
+    <div class="nc-panel" data-label="Token grants">
+        <table class="nc-table nc-table-fields">
+            <tr><th>Restricted token</th><th>Scopes on this collection {{template "scopes_info"}}</th><th>Status</th></tr>
+            {{range .Grants}}
+            <tr><td class="nc-title"><a href="{{$.AdminPath}}/tokens/{{.TokenID}}/grants">{{.Token}}</a></td><td data-label="Scopes">{{.Scopes}}</td><td data-label="Status">{{if .Revoked}}revoked{{else}}active{{end}}</td></tr>
+            {{else}}
+            <tr><td colspan="3">No restricted tokens are granted this collection.</td></tr>
+            {{end}}
+        </table>
+        <p class="nc-hint">Unrestricted tokens reach every collection. Manage a token's grants from its grants page (follow its name, or go to <a href="{{.AdminPath}}/tokens">Tokens</a>).</p>
+    </div>
 </div>
 {{end}}

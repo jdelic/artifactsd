@@ -4,59 +4,59 @@
 
 {{define "tokens_panel"}}
 <div id="tokens-panel">
-  <div class="nc-panel" data-label="Create token">
-    <form class="nc-form" hx-post="{{.AdminPath}}/tokens" hx-target="#tokens-panel" hx-swap="outerHTML">
-      <label>Name <input type="text" name="name" placeholder="ci-runner" required data-shortcut="c" data-shortcut-action="focus"></label>
-      <span class="nc-scopes">
-        {{range .KnownScopes}}<label class="nc-scope"><input type="checkbox" name="scopes" value="{{.}}"> {{.}}</label>{{end}}
-        {{template "scopes_info"}}
-      </span>
-      <label class="nc-scope" title="Reaches only the collections granted on its grants page; leave scopes unchecked"><input type="checkbox" name="restricted" value="1"> restricted</label>
-      <button class="nc-button" type="submit">Create</button>
-    </form>
-    {{if .Error}}<div class="nc-error">{{.Error}}</div>{{end}}
-    {{if .NewToken}}
-    <div class="nc-saved">
-      token for "{{.NewTokenFor}}" (shown once, copy it now): <code>{{.NewToken}}</code>
-      {{if .NewTokenGrantsID}}<br>It is restricted and reaches nothing yet: <a href="{{.AdminPath}}/tokens/{{.NewTokenGrantsID}}/grants">add grants</a>.{{end}}
+    <div class="nc-panel" data-label="Create token">
+        <form class="nc-form" hx-post="{{.AdminPath}}/tokens" hx-target="#tokens-panel" hx-swap="outerHTML">
+            <label>Name <input type="text" name="name" placeholder="ci-runner" required data-shortcut="c" data-shortcut-action="focus"></label>
+            <span class="nc-scopes">
+                {{range .KnownScopes}}<label class="nc-scope"><input type="checkbox" name="scopes" value="{{.}}"> {{.}}</label>{{end}}
+                {{template "scopes_info"}}
+            </span>
+            <label class="nc-scope" title="Reaches only the collections granted on its grants page; leave scopes unchecked"><input type="checkbox" name="restricted" value="1"> restricted</label>
+            <button class="nc-button" type="submit">Create</button>
+        </form>
+        {{if .Error}}<div class="nc-error">{{.Error}}</div>{{end}}
+        {{if .NewToken}}
+        <div class="nc-saved">
+            token for "{{.NewTokenFor}}" (shown once, copy it now): <code>{{.NewToken}}</code>
+            {{if .NewTokenGrantsID}}<br>It is restricted and reaches nothing yet: <a href="{{.AdminPath}}/tokens/{{.NewTokenGrantsID}}/grants">add grants</a>.{{end}}
+        </div>
+        {{end}}
     </div>
-    {{end}}
-  </div>
-  <div class="nc-panel" data-label="Tokens">
-    <table class="nc-table nc-table-fields">
-      <tr><th>Name</th><th>Prefix</th><th>Scopes {{template "scopes_info"}}</th><th>Created</th><th>Status</th><th></th></tr>
-      {{range .Tokens}}
-      <tr>
-        <td class="nc-title">{{.Name}}</td>
-        <td data-label="Prefix">{{.Prefix}}</td>
-        <td data-label="Scopes">
-          {{if .Restricted}}
-          <span class="nc-restricted">restricted</span>
-          <a href="{{$.AdminPath}}/tokens/{{.ID}}/grants">{{if .GrantCount}}{{.GrantCount}} grant{{if gt .GrantCount 1}}s{{end}}{{else}}no grants{{end}}</a>
-          {{else}}{{if .Admin}}<span class="nc-admin">admin</span> {{end}}{{.Scopes}}{{end}}
-        </td>
-        <td data-label="Created">{{.CreatedAt}}</td>
-        <td data-label="Status">{{if .Revoked}}revoked{{else}}active{{end}}</td>
-        <td class="nc-actions">
-          {{if not .Revoked}}
-          {{if not (or .Admin .Restricted)}}
-          <form class="nc-inline-form" hx-post="{{$.AdminPath}}/tokens/{{.ID}}/restrict"
-                hx-target="#tokens-panel" hx-swap="outerHTML"
-                hx-confirm="Restrict token {{.Name}}? It loses its scopes and reaches no collection until you grant it some. This cannot be undone.">
-            <button class="nc-button" type="submit">Restrict</button>
-          </form>
-          {{end}}
-          <form class="nc-inline-form" hx-post="{{$.AdminPath}}/tokens/{{.ID}}/revoke"
-                hx-target="#tokens-panel" hx-swap="outerHTML" hx-confirm="Revoke token {{.Name}}?">
-            <button class="nc-button" type="submit">Revoke</button>
-          </form>
-          {{end}}
-        </td>
-      </tr>
-      {{else}}
-      <tr><td colspan="6">No tokens yet.</td></tr>
-      {{end}}
-    </table>
-  </div>
+    <div class="nc-panel" data-label="Tokens">
+        <table class="nc-table nc-table-fields">
+            <tr><th>Name</th><th>Prefix</th><th>Scopes {{template "scopes_info"}}</th><th>Created</th><th>Status</th><th></th></tr>
+            {{range .Tokens}}
+            <tr>
+                <td class="nc-title">{{.Name}}</td>
+                <td data-label="Prefix">{{.Prefix}}</td>
+                <td data-label="Scopes">
+                    {{if .Restricted}}
+                    <span class="nc-restricted">restricted</span>
+                    <a href="{{$.AdminPath}}/tokens/{{.ID}}/grants">{{if .GrantCount}}{{.GrantCount}} grant{{if gt .GrantCount 1}}s{{end}}{{else}}no grants{{end}}</a>
+                    {{else}}{{if .Admin}}<span class="nc-admin">admin</span> {{end}}{{.Scopes}}{{end}}
+                </td>
+                <td data-label="Created">{{.CreatedAt}}</td>
+                <td data-label="Status">{{if .Revoked}}revoked{{else}}active{{end}}</td>
+                <td class="nc-actions">
+                    {{if not .Revoked}}
+                    {{if not (or .Admin .Restricted)}}
+                    <form class="nc-inline-form" hx-post="{{$.AdminPath}}/tokens/{{.ID}}/restrict"
+                          hx-target="#tokens-panel" hx-swap="outerHTML"
+                          hx-confirm="Restrict token {{.Name}}? It loses its scopes and reaches no collection until you grant it some. This cannot be undone.">
+                        <button class="nc-button" type="submit">Restrict</button>
+                    </form>
+                    {{end}}
+                    <form class="nc-inline-form" hx-post="{{$.AdminPath}}/tokens/{{.ID}}/revoke"
+                          hx-target="#tokens-panel" hx-swap="outerHTML" hx-confirm="Revoke token {{.Name}}?">
+                        <button class="nc-button" type="submit">Revoke</button>
+                    </form>
+                    {{end}}
+                </td>
+            </tr>
+            {{else}}
+            <tr><td colspan="6">No tokens yet.</td></tr>
+            {{end}}
+        </table>
+    </div>
 </div>
 {{end}}

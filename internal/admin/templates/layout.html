@@ -14,27 +14,27 @@
 </head>
 <body hx-headers='{"X-CSRF-Token":"{{.CSRFToken}}"}'>
 <div class="nc-screen">
-  <div class="nc-topbar">
-    <a class="nc-nav{{if eq .Active "dashboard"}} nc-nav-active{{end}}" href="{{.AdminPath}}/"><u>D</u>ashboard</a>
-    <a class="nc-nav{{if eq .Active "collections"}} nc-nav-active{{end}}" href="{{.AdminPath}}/collections"><u>C</u>ollections</a>
-    <a class="nc-nav{{if eq .Active "files"}} nc-nav-active{{end}}" href="{{.AdminPath}}/files"><u>F</u>iles</a>
-    <a class="nc-nav{{if eq .Active "shares"}} nc-nav-active{{end}}" href="{{.AdminPath}}/shares"><u>S</u>hares</a>
-    <a class="nc-nav{{if eq .Active "uploadrequests"}} nc-nav-active{{end}}" href="{{.AdminPath}}/upload-requests" data-shortcut="u"><u>U</u>pload&nbsp;Requests</a>
-    <a class="nc-nav{{if eq .Active "tokens"}} nc-nav-active{{end}}" href="{{.AdminPath}}/tokens" data-shortcut="t"><u>T</u>okens</a>
-    <a class="nc-nav{{if eq .Active "audit"}} nc-nav-active{{end}}" href="{{.AdminPath}}/audit" data-shortcut="a"><u>A</u>udit&nbsp;Log</a>
-    <div class="nc-spacer"></div>
-    {{if .Identity}}<span class="nc-user">{{or .Identity.Email .Identity.Subject}}</span>
-    <button type="button" class="nc-nav nc-logout" data-shortcut="l"
-            hx-post="{{.AdminPath}}/logout"><u>L</u>ogout</button>{{end}}
-  </div>
-  <div class="nc-content">
+    <div class="nc-topbar">
+        <a class="nc-nav{{if eq .Active "dashboard"}} nc-nav-active{{end}}" href="{{.AdminPath}}/"><u>D</u>ashboard</a>
+        <a class="nc-nav{{if eq .Active "collections"}} nc-nav-active{{end}}" href="{{.AdminPath}}/collections"><u>C</u>ollections</a>
+        <a class="nc-nav{{if eq .Active "files"}} nc-nav-active{{end}}" href="{{.AdminPath}}/files"><u>F</u>iles</a>
+        <a class="nc-nav{{if eq .Active "shares"}} nc-nav-active{{end}}" href="{{.AdminPath}}/shares"><u>S</u>hares</a>
+        <a class="nc-nav{{if eq .Active "uploadrequests"}} nc-nav-active{{end}}" href="{{.AdminPath}}/upload-requests" data-shortcut="u"><u>U</u>pload&nbsp;Requests</a>
+        <a class="nc-nav{{if eq .Active "tokens"}} nc-nav-active{{end}}" href="{{.AdminPath}}/tokens" data-shortcut="t"><u>T</u>okens</a>
+        <a class="nc-nav{{if eq .Active "audit"}} nc-nav-active{{end}}" href="{{.AdminPath}}/audit" data-shortcut="a"><u>A</u>udit&nbsp;Log</a>
+        <div class="nc-spacer"></div>
+        {{if .Identity}}<span class="nc-user">{{or .Identity.Email .Identity.Subject}}</span>
+        <button type="button" class="nc-nav nc-logout" data-shortcut="l"
+                hx-post="{{.AdminPath}}/logout"><u>L</u>ogout</button>{{end}}
+    </div>
+    <div class="nc-content">
 {{.Content}}
-  </div>
-  <div class="nc-footer">
-    <span class="nc-fkeys">{{range .FKeys}}<span><b>{{.Key}}</b>{{.Label}} </span>{{end}}</span>
-    <span class="nc-version" title="artifactsd {{.Version.Full}}">{{.Version.Short}}</span>
-    <span class="nc-status">{{.Status}}</span>
-  </div>
+    </div>
+    <div class="nc-footer">
+        <span class="nc-fkeys">{{range .FKeys}}<span><b>{{.Key}}</b>{{.Label}} </span>{{end}}</span>
+        <span class="nc-version" title="artifactsd {{.Version.Full}}">{{.Version.Short}}</span>
+        <span class="nc-status">{{.Status}}</span>
+    </div>
 </div>
 </body>
 </html>

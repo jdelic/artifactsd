@@ -4,47 +4,47 @@
 
 {{define "uploadrequests_panel"}}
 <div id="uploadrequests-panel">
-  <div class="nc-panel" data-label="Create upload request link">
-    <form class="nc-form" hx-post="{{.AdminPath}}/upload-requests" hx-target="#uploadrequests-panel" hx-swap="outerHTML">
-      <label>Collection
-        <select name="collection" required data-shortcut="c" data-shortcut-action="focus">
-          <option value="">— select —</option>
-          {{range .Collections}}<option value="{{.}}">{{.}}</option>{{end}}
-        </select>
-      </label>
-      {{template "uploadrequest_fields" .Form}}
-      <button class="nc-button" type="submit">Create</button>
-    </form>
-    {{if .Error}}<div class="nc-error">{{.Error}}</div>{{end}}
-    {{if .NewURL}}<div class="nc-saved">created: <a href="{{.NewURL}}" target="_blank" rel="noopener">{{.NewURL}}</a></div>{{end}}
-  </div>
-  <div class="nc-panel" data-label="Upload request links">
-    <table class="nc-table nc-table-compact">
-      <tr><th>Collection</th><th>Link URL</th><th>Label</th><th>Folder</th><th>Status</th><th>Uploaded</th><th>Expires</th><th>Notify</th><th></th></tr>
-      {{range .Requests}}
-      <tr>
-        <td class="nc-first">{{.Collection}}</td>
-        <td class="nc-line"><a href="{{.URL}}" target="_blank" rel="noopener">{{.RequestID}}</a>{{if .SingleUse}} <span title="single-use">[1×]</span>{{end}}</td>
-        <td class="nc-title"><a href="{{$.AdminPath}}/upload-requests/{{.RequestID}}" title="Edit this link">{{if .Label}}{{.Label}}{{else}}(no label){{end}}</a></td>
-        <td class="nc-more">{{if .TargetFolder}}{{.TargetFolder}}{{else}}(root){{end}}</td>
-        <td class="nc-side">{{.Status}}</td>
-        <td class="nc-more" data-post=" uploaded">{{.FilesUploaded}}</td>
-        <td class="nc-more{{if not .ExpiresAt}} nc-none{{end}}" data-pre="until ">{{if .ExpiresAt}}{{.ExpiresAt}}{{else}}—{{end}}</td>
-        <td class="nc-line{{if not .NotifyEmails}} nc-none{{end}}" data-pre="notifies ">{{if .NotifyEmails}}{{.NotifyEmails}}{{else}}—{{end}}</td>
-        <td class="nc-actions">
-          <span class="nc-rowlinks"><a href="{{$.AdminPath}}/upload-requests/{{.RequestID}}">Edit settings</a></span>
-          {{if eq .Status "active"}}
-          <form class="nc-inline-form" hx-post="{{$.AdminPath}}/upload-requests/{{.RequestID}}/revoke"
-                hx-target="#uploadrequests-panel" hx-swap="outerHTML" hx-confirm="Revoke upload request {{.RequestID}}?">
-            <button class="nc-button" type="submit">Revoke</button>
-          </form>
-          {{end}}
-        </td>
-      </tr>
-      {{else}}
-      <tr><td colspan="9">No upload request links yet.</td></tr>
-      {{end}}
-    </table>
-  </div>
+    <div class="nc-panel" data-label="Create upload request link">
+        <form class="nc-form" hx-post="{{.AdminPath}}/upload-requests" hx-target="#uploadrequests-panel" hx-swap="outerHTML">
+            <label>Collection
+                <select name="collection" required data-shortcut="c" data-shortcut-action="focus">
+                    <option value="">— select —</option>
+                    {{range .Collections}}<option value="{{.}}">{{.}}</option>{{end}}
+                </select>
+            </label>
+            {{template "uploadrequest_fields" .Form}}
+            <button class="nc-button" type="submit">Create</button>
+        </form>
+        {{if .Error}}<div class="nc-error">{{.Error}}</div>{{end}}
+        {{if .NewURL}}<div class="nc-saved">created: <a href="{{.NewURL}}" target="_blank" rel="noopener">{{.NewURL}}</a></div>{{end}}
+    </div>
+    <div class="nc-panel" data-label="Upload request links">
+        <table class="nc-table nc-table-compact">
+            <tr><th>Collection</th><th>Link URL</th><th>Label</th><th>Folder</th><th>Status</th><th>Uploaded</th><th>Expires</th><th>Notify</th><th></th></tr>
+            {{range .Requests}}
+            <tr>
+                <td class="nc-first">{{.Collection}}</td>
+                <td class="nc-line"><a href="{{.URL}}" target="_blank" rel="noopener">{{.RequestID}}</a>{{if .SingleUse}} <span title="single-use">[1×]</span>{{end}}</td>
+                <td class="nc-title"><a href="{{$.AdminPath}}/upload-requests/{{.RequestID}}" title="Edit this link">{{if .Label}}{{.Label}}{{else}}(no label){{end}}</a></td>
+                <td class="nc-more">{{if .TargetFolder}}{{.TargetFolder}}{{else}}(root){{end}}</td>
+                <td class="nc-side">{{.Status}}</td>
+                <td class="nc-more" data-post=" uploaded">{{.FilesUploaded}}</td>
+                <td class="nc-more{{if not .ExpiresAt}} nc-none{{end}}" data-pre="until ">{{if .ExpiresAt}}{{.ExpiresAt}}{{else}}—{{end}}</td>
+                <td class="nc-line{{if not .NotifyEmails}} nc-none{{end}}" data-pre="notifies ">{{if .NotifyEmails}}{{.NotifyEmails}}{{else}}—{{end}}</td>
+                <td class="nc-actions">
+                    <span class="nc-rowlinks"><a href="{{$.AdminPath}}/upload-requests/{{.RequestID}}">Edit settings</a></span>
+                    {{if eq .Status "active"}}
+                    <form class="nc-inline-form" hx-post="{{$.AdminPath}}/upload-requests/{{.RequestID}}/revoke"
+                          hx-target="#uploadrequests-panel" hx-swap="outerHTML" hx-confirm="Revoke upload request {{.RequestID}}?">
+                        <button class="nc-button" type="submit">Revoke</button>
+                    </form>
+                    {{end}}
+                </td>
+            </tr>
+            {{else}}
+            <tr><td colspan="9">No upload request links yet.</td></tr>
+            {{end}}
+        </table>
+    </div>
 </div>
 {{end}}
