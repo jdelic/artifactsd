@@ -7,17 +7,17 @@
     <a href="{{.AdminPath}}/files?sort=created">newest first</a>
     {{if eq .Sort "size"}}(largest first){{else if eq .Sort "expiry"}}(expiring next){{else if eq .Sort "name"}}(by name){{else}}(newest first){{end}}
   </p>
-  <table class="nc-table">
+  <table class="nc-table nc-table-compact">
     <tr><th>Collection</th><th>Path</th><th>Size</th><th>Content-Type</th><th>Created</th><th>Expires</th><th></th></tr>
     {{range .Files}}
     <tr>
-      <td><a href="{{$.AdminPath}}/collections/{{.Collection}}/tree">{{.Collection}}</a></td>
-      <td><a href="{{.ViewURL}}" target="_blank" rel="noopener">{{.Path}}</a>{{template "sandbox_badge" .Sandbox}}</td>
-      <td>{{.SizeLabel}}</td>
-      <td>{{.ContentType}}</td>
-      <td>{{.Created}}</td>
-      <td>{{if .Expires}}{{.Expires}}<span class="nc-expiry-source">{{.ExpiresSource}}</span>{{else}}—{{end}}</td>
-      <td><a href="{{.MetaURL}}">Edit metadata</a></td>
+      <td class="nc-first"><a href="{{$.AdminPath}}/collections/{{.Collection}}/tree">{{.Collection}}</a></td>
+      <td class="nc-title"><a href="{{.ViewURL}}" target="_blank" rel="noopener">{{.Path}}</a>{{template "sandbox_badge" .Sandbox}}</td>
+      <td class="nc-side">{{.SizeLabel}}</td>
+      <td class="nc-more">{{.ContentType}}</td>
+      <td class="nc-more" data-pre="created ">{{.Created}}</td>
+      <td class="nc-more{{if not .Expires}} nc-none{{end}}" data-pre="until ">{{if .Expires}}{{.Expires}}<span class="nc-expiry-source">{{.ExpiresSource}}</span>{{else}}—{{end}}</td>
+      <td class="nc-actions"><span class="nc-rowlinks"><a href="{{.MetaURL}}">Edit metadata</a></span></td>
     </tr>
     {{else}}
     <tr><td colspan="7">No files in any collection yet.</td></tr>

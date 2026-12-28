@@ -10,17 +10,19 @@
     {{if .Error}}<div class="nc-error">{{.Error}}</div>{{end}}
   </div>
   <div class="nc-panel" data-label="Collections">
-    <table class="nc-table">
+    <table class="nc-table nc-table-compact">
       <tr><th>Name</th><th>Visibility</th><th>Created</th><th>Expires</th><th></th></tr>
       {{range .Collections}}
       <tr>
-        <td><a href="{{$.AdminPath}}/collections/{{.Name}}/tree">{{.Name}}</a>{{template "sandbox_badge" .Sandbox}}</td>
-        <td>{{.Visibility}}</td>
-        <td>{{.CreatedAt}}</td>
-        <td>{{if .Expires}}{{.Expires}}{{if .ExpiresRule}}<span class="nc-expiry-source">{{.ExpiresRule}}</span>{{end}}{{else}}—{{end}}</td>
-        <td>
-          <a href="{{$.AdminPath}}/collections/{{.Name}}/meta">Metadata</a>
-          <a href="{{$.AdminPath}}/collections/{{.Name}}/shares">Shares</a>
+        <td class="nc-title"><a href="{{$.AdminPath}}/collections/{{.Name}}/tree">{{.Name}}</a>{{template "sandbox_badge" .Sandbox}}</td>
+        <td class="nc-side">{{.Visibility}}</td>
+        <td class="nc-first" data-pre="created ">{{.CreatedAt}}</td>
+        <td class="nc-more{{if not .Expires}} nc-none{{end}}" data-pre="until ">{{if .Expires}}{{.Expires}}{{if .ExpiresRule}}<span class="nc-expiry-source">{{.ExpiresRule}}</span>{{end}}{{else}}—{{end}}</td>
+        <td class="nc-actions">
+          <span class="nc-rowlinks">
+            <a href="{{$.AdminPath}}/collections/{{.Name}}/meta">Edit metadata</a>
+            <a href="{{$.AdminPath}}/collections/{{.Name}}/shares">Shares</a>
+          </span>
           {{template "share_cell" (sharecell $.AdminPath .Name "" .Shared .ShareURL)}}
           <form class="nc-inline-form" hx-post="{{$.AdminPath}}/collections/{{.Name}}/delete"
                 hx-target="#collections-panel" hx-swap="outerHTML"
