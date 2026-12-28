@@ -3,14 +3,14 @@
 // instead, so it never runs off-screen. Delegated on document so it keeps
 // working after htmx swaps panels in.
 (function () {
-  function place(event) {
-    var icon = event.target.closest && event.target.closest(".nc-info");
-    if (!icon) {
-      return;
+    function place(event) {
+        var icon = event.target.closest && event.target.closest(".nc-info");
+        if (!icon) {
+            return;
+        }
+        var rect = icon.getBoundingClientRect();
+        icon.classList.toggle("nc-info-left", rect.left > window.innerWidth / 2);
     }
-    var rect = icon.getBoundingClientRect();
-    icon.classList.toggle("nc-info-left", rect.left > window.innerWidth / 2);
-  }
-  document.addEventListener("mouseover", place);
-  document.addEventListener("focusin", place);
+    document.addEventListener("mouseover", place);
+    document.addEventListener("focusin", place);
 })();

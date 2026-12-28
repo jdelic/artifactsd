@@ -8,27 +8,27 @@
 // - Typing into a field auto-checks its checkbox, so an edit is never silently
 //   dropped because the box was left unchecked.
 document.addEventListener("change", function (event) {
-  var cb = event.target;
-  if (!cb.classList || !cb.classList.contains("nc-toggle")) {
-    return;
-  }
-  var field = document.getElementById(cb.getAttribute("aria-controls"));
-  if (!field) {
-    return;
-  }
-  field.disabled = !cb.checked;
-  if (cb.checked) {
-    field.focus();
-  }
+    var cb = event.target;
+    if (!cb.classList || !cb.classList.contains("nc-toggle")) {
+        return;
+    }
+    var field = document.getElementById(cb.getAttribute("aria-controls"));
+    if (!field) {
+        return;
+    }
+    field.disabled = !cb.checked;
+    if (cb.checked) {
+        field.focus();
+    }
 });
 
 document.addEventListener("input", function (event) {
-  var field = event.target;
-  if (!field.classList || !field.classList.contains("nc-toggle-field")) {
-    return;
-  }
-  var cb = document.querySelector('.nc-toggle[aria-controls="' + field.id + '"]');
-  if (cb && field.value !== "") {
-    cb.checked = true;
-  }
+    var field = event.target;
+    if (!field.classList || !field.classList.contains("nc-toggle-field")) {
+        return;
+    }
+    var cb = document.querySelector('.nc-toggle[aria-controls="' + field.id + '"]');
+    if (cb && field.value !== "") {
+        cb.checked = true;
+    }
 });
