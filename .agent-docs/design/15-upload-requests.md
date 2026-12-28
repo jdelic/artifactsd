@@ -56,8 +56,8 @@ CREATE TABLE upload_requests (
     request_id            TEXT NOT NULL UNIQUE,       -- ≥16 base62 chars (~95 bits)
     collection_id         INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
     target_folder         TEXT NOT NULL DEFAULT '',   -- '' = root of collection
-    label                 TEXT,                       -- shown on the upload form
-    description           TEXT,                       -- longer text on the upload form
+    label                 TEXT,                       -- upload page heading + tab title; names the link in lists
+    description           TEXT,                       -- text below the heading on the upload page
     file_metadata         TEXT NOT NULL DEFAULT '{}', -- metadata applied to each uploaded file (JSON)
     allow_uploader_access BOOLEAN NOT NULL DEFAULT 0, -- show file URLs to uploader on success
     use_submission_folders BOOLEAN NOT NULL DEFAULT 0,-- if true, nest files under {target_folder}/{submission_id}/
@@ -210,7 +210,7 @@ M2 launch).
 POST   /api/v1/upload-requests              create
 GET    /api/v1/upload-requests              list (paginated)
 GET    /api/v1/upload-requests/{id}         get one
-PATCH  /api/v1/upload-requests/{id}         update (label/description/expiry/status)
+PATCH  /api/v1/upload-requests/{id}         update settings (incl. collection), or close
 DELETE /api/v1/upload-requests/{id}         revoke (sets status=revoked, revoked_at)
 GET    /api/v1/upload-requests/{id}/submissions   list submissions (files uploaded count, date)
 ```
@@ -258,6 +258,21 @@ GET    /api/v1/upload-requests/{id}/submissions   list submissions (files upload
 { "label": "Updated label", "expires_at": "2026-09-01T00:00:00Z" }
 ```
 
+Every create field may change, including `collection` (moves the link; 404
+for an unknown collection); omitted fields keep their value. `""` clears
+`target_folder`, `label`, `description` and `expires_at`, `[]` clears
+`notify_emails`, and `0` lifts `max_files` / `max_file_size`. `file_metadata` replaces the stored
+document and goes through the same validation and private default as on
+create. Edits apply to later uploads only: each file stores a copy of the
+link's `file_metadata` when it is committed, so files already uploaded keep
+theirs, and they stay in the collection and folder they were uploaded to. After
+a move, `files_uploaded` keeps counting toward `max_files`, and the overwrite
+rule still holds: `nodes.upload_request_id` is per file, so in the new
+collection the link can only replace files it uploaded there.
+`store.UpdateUploadRequest` never writes `status`, `revoked_at` or
+`files_uploaded`, so an edit cannot reopen a link that a concurrent single-use
+upload closed, or one that was revoked.
+
 Close without revoking (no new uploads, existing files kept):
 ```json
 { "status": "closed" }
@@ -279,6 +294,7 @@ artifactctl upload-request create <collection>
 
 artifactctl upload-request list
 artifactctl upload-request show <request-id>      # `get` kept as an alias
+artifactctl upload-request update <request-id>    # create flags + --collection, --no-expiry
 artifactctl upload-request close <request-id>     # stops new uploads; files kept
 artifactctl upload-request revoke <request-id>    # permanent; escalates a closed link
 artifactctl upload-request submissions <request-id>
@@ -294,6 +310,7 @@ artifactctl upload-request submissions <request-id>
 | `upload-request create` | `POST /api/v1/upload-requests` |
 | `upload-request list` | `GET /api/v1/upload-requests` |
 | `upload-request show` | `GET /api/v1/upload-requests/{id}` |
+| `upload-request update` | `PATCH /api/v1/upload-requests/{id}` |
 | `upload-request close` | `PATCH /api/v1/upload-requests/{id}` (`status=closed`) |
 | `upload-request revoke` | `DELETE /api/v1/upload-requests/{id}` |
 | `upload-request submissions` | `GET /api/v1/upload-requests/{id}/submissions` |
@@ -305,7 +322,8 @@ artifactctl upload-request submissions <request-id>
 | Section | Contents |
 |---------|----------|
 | Upload Requests list | Table: label, collection/folder, status, files uploaded, expires, actions |
-| Per-request actions | Copy link, View submissions, Close, Revoke |
+| Per-request actions | Copy link, Edit, View submissions, Close, Revoke |
+| Edit page (`/upload-requests/{id}`) | Same settings as the create form (incl. collection), prefilled |
 | Create form | All fields from API create body; shows resulting URL on save |
 | Submissions view | List of submission rows with file count, date, client IP |
 
@@ -402,7 +420,8 @@ alike. Rejected requests (410/409/413/400) send nothing.
   holding the link can trigger them. The first submission is mailed at once and
   opens a window; submissions within it are mailed as one summary when it ends,
   which opens the next window. A summary lists up to 500 files and counts the
-  rest. Recipients are re-read when it is sent. Collected submissions are kept
+  rest. Recipients are re-read when it is sent. If the link was moved in
+  between, the summary says where each earlier submission went. Collected submissions are kept
   in memory (`internal/uploadrequest/digest.go`) and are lost on shutdown.
 - **Transport.** `internal/notify`: a `Mailer` over `net/smtp` configured from
   `ARTIFACTSD_SMTP_*` ([12 §4a](12-config.md)), behind a `Dispatcher` that sends

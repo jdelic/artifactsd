@@ -17,9 +17,11 @@ const (
 
 // submission is one committed upload, as announced by email.
 type submission struct {
-	id    string
-	at    time.Time
-	files []notifiedFile
+	id         string
+	at         time.Time
+	collection string // where the files went: the link may move
+	folder     string
+	files      []notifiedFile
 }
 
 // batch collects the submissions announced in one email.
@@ -32,7 +34,10 @@ type batch struct {
 	listed     int
 }
 
-func (b *batch) add(s submission) {
+// add collects s. The email describes the link as it was for the latest upload.
+func (b *batch) add(ur *store.UploadRequest, collection string, s *submission) {
+	b.ur, b.collection = ur, collection
+	s.collection, s.folder = collection, ur.TargetFolder
 	b.uploads++
 	b.files += len(s.files)
 	if room := maxDigestFiles - b.listed; len(s.files) > room {
@@ -40,7 +45,7 @@ func (b *batch) add(s submission) {
 	}
 	if len(s.files) > 0 {
 		b.listed += len(s.files)
-		b.subs = append(b.subs, s)
+		b.subs = append(b.subs, *s)
 	}
 }
 
@@ -64,11 +69,11 @@ func newDigester(n Notifier, recipients func(*store.UploadRequest) []string) *di
 }
 
 // add announces s now, or with the link's next summary.
-func (d *digester) add(ur *store.UploadRequest, collection string, s submission) {
+func (d *digester) add(ur *store.UploadRequest, collection string, s *submission) {
 	d.mu.Lock()
 	b, waiting := d.open[ur.ID]
 	if waiting {
-		b.add(s)
+		b.add(ur, collection, s)
 	} else {
 		d.openWindow(ur, collection)
 	}
@@ -76,8 +81,8 @@ func (d *digester) add(ur *store.UploadRequest, collection string, s submission)
 	if waiting {
 		return
 	}
-	now := &batch{ur: ur, collection: collection}
-	now.add(s)
+	now := &batch{}
+	now.add(ur, collection, s)
 	d.notifier.Dispatch(buildNotification(now, ur.NotifyEmails))
 }
 

@@ -1,0 +1,65 @@
+{{define "uploadrequest_edit"}}
+<div class="nc-panel" data-label="Upload request link">
+  <a href="{{.AdminPath}}/upload-requests">&larr; Upload requests</a>
+  &nbsp; <a href="{{.URL}}" target="_blank" rel="noopener">{{.URL}}</a>
+  <p class="nc-hint">Status {{.Status}} · {{.FilesUploaded}} file{{if ne .FilesUploaded 1}}s{{end}} uploaded.
+    Changes apply to uploads from now on. Files already uploaded stay in their collection and folder and keep the metadata they were uploaded with.</p>
+</div>
+{{template "uploadrequest_edit_panel" .}}
+{{end}}
+
+{{define "uploadrequest_edit_panel"}}
+<div id="uploadrequest-edit-panel" class="nc-panel" data-label="Settings">
+  <form class="nc-form" hx-post="{{.AdminPath}}/upload-requests/{{.RequestID}}" hx-target="#uploadrequest-edit-panel" hx-swap="outerHTML">
+    <label title="Where new uploads land. Files already uploaded stay in their collection; the collection's own settings apply to new uploads.">Collection
+      <select name="collection" required>
+        {{$cur := .Collection}}{{range .Collections}}<option value="{{.}}"{{if eq . $cur}} selected{{end}}>{{.}}</option>{{end}}
+      </select>
+    </label>
+    {{template "uploadrequest_fields" .}}
+    <button class="nc-button" type="submit" data-shortcut="s">Save</button>
+  </form>
+  {{if .Saved}}<div class="nc-saved">saved</div>{{end}}
+  {{if .Error}}<div class="nc-error">{{.Error}}</div>{{end}}
+</div>
+{{end}}
+
+{{/* uploadrequest_fields is the settings part of the create and edit forms.
+     Every field is always sent: an empty field clears the setting. */}}
+{{define "uploadrequest_fields"}}
+      <label>Target folder <input type="text" name="target_folder" value="{{.TargetFolder}}" placeholder="uploads (optional; empty = collection root)"></label>
+      <label title="The heading and browser-tab title of the upload page; uploaders see it. It also names the link in the upload request list. Empty: the page says &quot;Upload files&quot;.">Label <input type="text" name="label" value="{{.Label}}" placeholder="upload page heading, e.g. Client deliverables (optional)"></label>
+      <label title="Shown below the label on the upload page, e.g. what to upload and in which format.">Description <input type="text" name="description" value="{{.Description}}" placeholder="instructions below the heading (optional)"></label>
+      <label>Expires in <input type="text" name="expires_in" placeholder="7d (optional)"></label>
+      <label>Expires at <input type="text" name="expires_at" value="{{.ExpiresAt}}" placeholder="2026-12-31T00:00:00Z (optional)"></label>
+      <label>Max files <input type="text" name="max_files" value="{{.MaxFiles}}" placeholder="50 (optional)"></label>
+      <label>Max file size <input type="text" name="max_file_size" value="{{.MaxFileSize}}" placeholder="10MB (optional)"></label>
+      <label>Uploaded file visibility
+        <select name="file_visibility">
+          <option value="private"{{if eq .FileVisibility "private"}} selected{{end}}>private (default)</option>
+          <option value="protected"{{if eq .FileVisibility "protected"}} selected{{end}}>protected</option>
+          <option value="unlisted"{{if eq .FileVisibility "unlisted"}} selected{{end}}>unlisted</option>
+          <option value="public"{{if eq .FileVisibility "public"}} selected{{end}}>public</option>
+        </select>
+      </label>
+      <dl class="nc-levels">
+        <dt>private</dt><dd>Only admins, API tokens that can read the collection, and share links you create.</dd>
+        <dt>protected</dt><dd>Only people who sign in as required by the target folder or collection. If neither requires a sign-in, nobody can open the files.</dd>
+        <dt>unlisted</dt><dd>Anyone who knows a file's URL. Not shown in directory listings, sitemaps or indexes.</dd>
+        <dt>public</dt><dd>Anyone, and shown in directory listings. <b>Anyone who has the upload link can then publish on this site.</b></dd>
+      </dl>
+      <p class="nc-hint nc-form-wide">If the collection or a parent folder is private, the files are private whatever you choose here.</p>
+      {{if .SMTPEnabled}}
+      <label>Notify emails {{template "nc_info" "Comma-separated addresses that get an email each time an upload through this link completes. The email lists the uploaded files, with a link to each file that can be opened by URL (public or unlisted, or protected with credentials configured). Private files are listed without a link."}}
+        <input type="text" name="notify_emails" value="{{.NotifyEmails}}" placeholder="alice@example.com, bob@example.com (optional)"></label>
+      {{else}}
+      <label>Notify emails
+        <input type="text" name="notify_emails" value="{{.NotifyEmails}}" placeholder="alice@example.com, bob@example.com" disabled aria-describedby="notify-off"></label>
+      <p id="notify-off" class="nc-help">Email notifications are unavailable: no SMTP server is configured. Set ARTIFACTSD_SMTP_HOST and ARTIFACTSD_SMTP_FROM (see the configuration docs) to enable them.</p>
+      {{end}}
+      <label class="nc-scope"><input type="checkbox" name="single_use" value="on"{{if .SingleUse}} checked{{end}}> Single-use (auto-close after first upload)</label>
+      <label class="nc-scope"><input type="checkbox" name="use_submission_folders" value="on"{{if .UseSubmissionFolders}} checked{{end}}> Submission folders (each upload batch in its own subfolder)</label>
+      <label class="nc-scope"><input type="checkbox" name="allow_uploader_access" value="on"{{if .AllowUploaderAccess}} checked{{end}}> Show file URLs to uploaders (public/unlisted files only)</label>
+      <label class="nc-scope" title="Any holder of the link can then replace another holder's file; use submission folders for links shared with several people."><input type="checkbox" name="allow_overwrite" value="on"{{if .AllowOverwrite}} checked{{end}}> Allow overwrite (the link may replace files it uploaded itself, never other files)</label>
+      <p class="nc-hint">Uploaders see the label as the heading of the upload page (default "Upload files") and the description below it. Neither changes the uploaded files.</p>
+{{end}}

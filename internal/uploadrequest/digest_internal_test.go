@@ -39,8 +39,8 @@ func openBatches(d *digester) map[int64]*batch {
 	return maps.Clone(d.open)
 }
 
-func testSubmission(id string, names ...string) submission {
-	s := submission{id: id, at: time.Now()}
+func testSubmission(id string, names ...string) *submission {
+	s := &submission{id: id, at: time.Now()}
 	for _, n := range names {
 		s.files = append(s.files, notifiedFile{name: n, path: n, size: 1, reason: "private"})
 	}
@@ -151,6 +151,34 @@ func TestDigester_BoundsListedFiles(t *testing.T) {
 		if !strings.Contains(m.Subject, fmt.Sprintf("%d files", total)) || !strings.Contains(m.Subject, fmt.Sprintf("(%d uploads)", total)) ||
 			!strings.Contains(m.Body, "10 more files are not listed") {
 			t.Errorf("omitted files not accounted for: %s\n%s", m.Subject, m.Body[len(m.Body)-300:])
+		}
+		advance(digestWindow)
+	})
+}
+
+// TestDigester_MovedLink: a summary names the link's current collection and
+// folder, and where earlier uploads went if that differs.
+func TestDigester_MovedLink(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		n := &fakeNotifier{}
+		d := newDigester(n, func(ur *store.UploadRequest) []string { return ur.NotifyEmails })
+		old := &store.UploadRequest{ID: 1, TargetFolder: "q1", NotifyEmails: []string{"a@example.com"}}
+		moved := &store.UploadRequest{ID: 1, TargetFolder: "q2", NotifyEmails: []string{"a@example.com"}}
+		d.add(old, "inbox", testSubmission("sub_1", "one.txt"))
+		d.add(old, "inbox", testSubmission("sub_2", "two.txt"))
+		d.add(moved, "archive", testSubmission("sub_3", "three.txt"))
+		advance(digestWindow)
+
+		msgs := n.sent()
+		if len(msgs) != 2 {
+			t.Fatalf("%d emails, want 2", len(msgs))
+		}
+		m := msgs[1]
+		if !strings.Contains(m.Subject, "archive/q2") || !strings.Contains(m.Body, "Collection:  archive\nFolder:      q2\n") {
+			t.Errorf("summary does not name the current place: %s\n%s", m.Subject, m.Body)
+		}
+		if strings.Count(m.Body, "Uploaded to:") != 1 || !strings.Contains(m.Body, "Uploaded to: inbox/q1\nSubmission:  sub_2") {
+			t.Errorf("summary does not name the earlier place of sub_2 only:\n%s", m.Body)
 		}
 		advance(digestWindow)
 	})

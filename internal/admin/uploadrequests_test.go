@@ -242,3 +242,177 @@ func TestCreateUploadRequest_TargetFolder(t *testing.T) {
 		t.Errorf("stored folder = %q, want reports/2026", urs[0].TargetFolder)
 	}
 }
+
+// TestEditUploadRequest: the edit page shows the stored settings; saving
+// changes them (an empty field clears, an unchecked box turns off), keeps
+// file_metadata keys the form does not show, and leaves the status alone.
+func TestEditUploadRequest(t *testing.T) {
+	ha := newHarness(t)
+	ctx := context.Background()
+	col := &store.Collection{Name: "inbox", Metadata: []byte(`{}`)}
+	if err := ha.st.CreateCollection(ctx, col); err != nil {
+		t.Fatalf("create collection: %v", err)
+	}
+	label, maxFiles, maxSize := "Old label", int64(5), int64(10<<20)
+	ur := &store.UploadRequest{
+		RequestID: "urq_admineditABCDEFGH", CollectionID: col.ID, TargetFolder: "old",
+		Label: &label, MaxFiles: &maxFiles, MaxFileSize: &maxSize, SingleUse: true,
+		FileMetadata: []byte(`{"access":{"visibility":"unlisted"},"crawl":{"indexable":false}}`),
+	}
+	if err := ha.st.CreateUploadRequest(ctx, ur); err != nil {
+		t.Fatalf("create upload request: %v", err)
+	}
+	if err := ha.st.CloseUploadRequest(ctx, ur.RequestID, store.UploadRequestClosed, time.Now()); err != nil {
+		t.Fatalf("close: %v", err)
+	}
+	other := &store.Collection{Name: "archive", Metadata: []byte(`{}`)}
+	if err := ha.st.CreateCollection(ctx, other); err != nil {
+		t.Fatalf("create collection: %v", err)
+	}
+	id := &session.Identity{Subject: "u1", Email: "admin@example.com", Expiry: time.Now().Add(time.Hour)}
+
+	rec := httptest.NewRecorder()
+	ha.h.ServeHTTP(rec, withIdentity(httptest.NewRequest(http.MethodGet, "/upload-requests/"+ur.RequestID, http.NoBody), id))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("edit page = %d, body %s", rec.Code, rec.Body.String())
+	}
+	page := rec.Body.String()
+	for _, want := range []string{
+		`value="Old label"`, `value="old"`, `value="5"`, `value="10MB"`,
+		`<option value="unlisted" selected>`, `name="single_use" value="on" checked`,
+		`<option value="inbox" selected>`, `<option value="archive">`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("edit page lacks %s", want)
+		}
+	}
+
+	save := func(form url.Values) string {
+		t.Helper()
+		r := withIdentity(httptest.NewRequest(http.MethodPost, "/upload-requests/"+ur.RequestID,
+			strings.NewReader(form.Encode())), id)
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		rec := httptest.NewRecorder()
+		ha.h.ServeHTTP(rec, r)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("save = %d, body %s", rec.Code, rec.Body.String())
+		}
+		return rec.Body.String()
+	}
+	body := save(url.Values{
+		"collection":      {"archive"},
+		"target_folder":   {"new"},
+		"label":           {"New label"},
+		"description":     {"Added later"},
+		"file_visibility": {"private"},
+		"max_file_size":   {"1MB"},
+	})
+	if !strings.Contains(body, "nc-saved") || strings.Contains(body, "nc-error") {
+		t.Fatalf("save did not report success: %s", body)
+	}
+	got, err := ha.st.GetUploadRequest(ctx, ur.RequestID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.CollectionID != other.ID {
+		t.Errorf("collection_id = %d, want %d (archive)", got.CollectionID, other.ID)
+	}
+	if got.TargetFolder != "new" || got.Label == nil || *got.Label != "New label" ||
+		got.Description == nil || *got.Description != "Added later" {
+		t.Errorf("folder/label/description = %q/%v/%v", got.TargetFolder, got.Label, got.Description)
+	}
+	if got.MaxFiles != nil || got.MaxFileSize == nil || *got.MaxFileSize != 1<<20 || got.SingleUse {
+		t.Errorf("max_files/max_file_size/single_use = %v/%v/%v, want cleared/1MB/off", got.MaxFiles, got.MaxFileSize, got.SingleUse)
+	}
+	if !strings.Contains(string(got.FileMetadata), `"visibility":"private"`) ||
+		!strings.Contains(string(got.FileMetadata), `"indexable":false`) {
+		t.Errorf("file_metadata = %s, want private with crawl settings kept", got.FileMetadata)
+	}
+	if got.Status != store.UploadRequestClosed {
+		t.Errorf("status = %q, want closed (saving must not reopen)", got.Status)
+	}
+
+	if body := save(url.Values{"collection": {"nope"}, "label": {"New label"}}); !strings.Contains(body, "unknown collection: nope") {
+		t.Errorf("unknown collection: want an error, body %s", body)
+	}
+
+	// Invalid input changes nothing and shows the stored settings again.
+	body = save(url.Values{"label": {"Rejected"}, "file_visibility": {"private"}, "allow_uploader_access": {"on"}})
+	if !strings.Contains(body, "requires public or unlisted") || !strings.Contains(body, `value="New label"`) {
+		t.Errorf("invalid save: want error and stored values, body %s", body)
+	}
+	if again, _ := ha.st.GetUploadRequest(ctx, ur.RequestID); *again.Label != "New label" {
+		t.Errorf("label after rejected save = %q", *again.Label)
+	}
+
+	rec = httptest.NewRecorder()
+	ha.h.ServeHTTP(rec, withIdentity(httptest.NewRequest(http.MethodGet, "/upload-requests/urq_nosuchlink", http.NoBody), id))
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("unknown link = %d, want 404", rec.Code)
+	}
+}
+
+// TestEditUploadRequest_NotifyEmails: the edit form shows and changes the
+// addresses. Without SMTP the field is disabled, so browsers do not send it,
+// and saving must keep the stored addresses.
+func TestEditUploadRequest_NotifyEmails(t *testing.T) {
+	for name, tc := range map[string]struct {
+		env    map[string]string
+		form   url.Values
+		stored string
+		errMsg string
+	}{
+		"change": {
+			env:  map[string]string{"ARTIFACTSD_SMTP_HOST": "mail.example.com", "ARTIFACTSD_SMTP_FROM": "artifacts@example.com"},
+			form: url.Values{"notify_emails": {"b@example.com, c@example.com"}}, stored: "b@example.com,c@example.com",
+		},
+		"clear": {
+			env:  map[string]string{"ARTIFACTSD_SMTP_HOST": "mail.example.com", "ARTIFACTSD_SMTP_FROM": "artifacts@example.com"},
+			form: url.Values{"notify_emails": {""}}, stored: "",
+		},
+		"without SMTP": {form: url.Values{"label": {"New"}}, stored: "a@example.com"},
+		"forged without SMTP": {
+			form: url.Values{"notify_emails": {"b@example.com"}}, stored: "a@example.com", errMsg: "ARTIFACTSD_SMTP_HOST",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ha := newHarnessEnv(t, tc.env)
+			ctx := context.Background()
+			col := &store.Collection{Name: "inbox", Metadata: []byte(`{}`)}
+			if err := ha.st.CreateCollection(ctx, col); err != nil {
+				t.Fatal(err)
+			}
+			ur := &store.UploadRequest{
+				RequestID: "urq_adminnotifyABCDE", CollectionID: col.ID, FileMetadata: []byte(`{}`),
+				NotifyEmails: []string{"a@example.com"},
+			}
+			if err := ha.st.CreateUploadRequest(ctx, ur); err != nil {
+				t.Fatal(err)
+			}
+			id := &session.Identity{Subject: "u1", Email: "admin@example.com", Expiry: time.Now().Add(time.Hour)}
+			path := "/upload-requests/" + ur.RequestID
+
+			rec := httptest.NewRecorder()
+			ha.h.ServeHTTP(rec, withIdentity(httptest.NewRequest(http.MethodGet, path, http.NoBody), id))
+			if !strings.Contains(rec.Body.String(), `name="notify_emails" value="a@example.com"`) {
+				t.Errorf("edit page lacks the stored address: %s", rec.Body)
+			}
+
+			r := withIdentity(httptest.NewRequest(http.MethodPost, path, strings.NewReader(tc.form.Encode())), id)
+			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			rec = httptest.NewRecorder()
+			ha.h.ServeHTTP(rec, r)
+			if failed := strings.Contains(rec.Body.String(), "nc-error"); failed != (tc.errMsg != "") ||
+				!strings.Contains(rec.Body.String(), tc.errMsg) {
+				t.Errorf("save: want error %q, body %s", tc.errMsg, rec.Body)
+			}
+			got, err := ha.st.GetUploadRequest(ctx, ur.RequestID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if s := strings.Join(got.NotifyEmails, ","); s != tc.stored {
+				t.Errorf("stored = %q, want %q", s, tc.stored)
+			}
+		})
+	}
+}

@@ -24,6 +24,7 @@ const (
 	ActionMaintenanceRun      = "maintenance.cleanup"
 	ActionUploadRequestCreate = "upload_request.create"
 	ActionUploadRequestRevoke = "upload_request.revoke"
+	ActionUploadRequestUpdate = "upload_request.update"
 	ActionUploadRequestUpload = "upload_request.upload"
 	ActionUploadRequestExpire = "upload_request.expire"
 	ActionAdminLogin          = "admin.login"

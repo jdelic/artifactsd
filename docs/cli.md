@@ -191,6 +191,8 @@ artifactctl upload-request create <collection>
         [--allow-overwrite] [--notify <email>[,<email>...]]
 artifactctl upload-request list
 artifactctl upload-request show <request-id>
+artifactctl upload-request update <request-id>    # any create flag, plus --collection
+        [--collection <name>] [--no-expiry]       # and --no-expiry; only flags given change
 artifactctl upload-request close <request-id>     # stop new uploads; keep files
 artifactctl upload-request revoke <request-id>    # permanent
 artifactctl upload-request submissions <request-id>
@@ -206,6 +208,19 @@ one email per link every 10 minutes, later uploads are summarized), with links
 to the files that can be opened by URL; the server needs SMTP configured. `--max-file-size` takes human sizes (`10MB`, `500KiB`) — all units are
 1024-based. `create` prints the shareable URL prominently. `ur` is a command
 alias.
+
+`--label` is the heading and browser-tab title of the upload page that
+uploaders see (default "Upload files") and names the link in lists;
+`--description` is shown below it.
+
+`update` changes only the flags you pass: `--label ""` and `--notify ""` clear a setting,
+`--max-files 0` / `--max-file-size 0` lift a limit, `--no-expiry` removes the
+expiry, and booleans turn off with an explicit value (`--single-use=false`).
+Visibility/crawl flags are merged into the link's existing file metadata.
+`--collection` moves the link to another collection. New settings apply to
+later uploads only: files already uploaded stay in their collection and folder
+and keep the metadata they were uploaded with. The admin UI's upload request list links
+each link to an edit page with the same settings.
 
 ### Listing & crawl
 
@@ -350,6 +365,7 @@ $ artifactctl put-tree web-assets ./public --public \
 | `meta get/set/explain` | `GET`/`PATCH` `.../files/{path}?meta`, `.../folders/{path}?meta`, or `/collections/{c}/meta` |
 | `share create/list/revoke` | `/collections/{c}/shares`, `/shares/{id}` |
 | `upload-request create/list/show` | `/upload-requests`, `/upload-requests/{id}` |
+| `upload-request update` | `PATCH /upload-requests/{id}` |
 | `upload-request close` / `revoke` | `PATCH` status=closed / `DELETE /upload-requests/{id}` |
 | `upload-request submissions` | `GET /upload-requests/{id}/submissions` |
 | `tree` | `GET /collections/{c}/tree` |
