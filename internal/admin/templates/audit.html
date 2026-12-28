@@ -1,25 +1,25 @@
 {{define "audit"}}
 <div class="nc-panel" data-label="Filter">
-  <form class="nc-form" method="get" action="{{.AdminPath}}/audit">
-    <label>Action <input type="text" name="action" value="{{.Action}}" placeholder="collection.create" data-shortcut="f" data-shortcut-action="focus"></label>
-    <label>Since <input type="text" name="since" value="{{.Since}}" placeholder="2026-06-01"></label>
-    <button class="nc-button" type="submit">Filter</button>
-  </form>
-  {{if .Error}}<div class="nc-error">{{.Error}}</div>{{end}}
+    <form class="nc-form" method="get" action="{{.AdminPath}}/audit">
+        <label>Action <input type="text" name="action" value="{{.Action}}" placeholder="collection.create" data-shortcut="f" data-shortcut-action="focus"></label>
+        <label>Since <input type="text" name="since" value="{{.Since}}" placeholder="2026-06-01"></label>
+        <button class="nc-button" type="submit">Filter</button>
+    </form>
+    {{if .Error}}<div class="nc-error">{{.Error}}</div>{{end}}
 </div>
 <div class="nc-panel" data-label="Audit log">
-  <table class="nc-table nc-table-fields">
-    <tr><th>Time (UTC)</th><th>Actor</th><th>Action</th><th>Target</th></tr>
-    {{range .Entries}}
-    <tr>
-      <td data-label="Time (UTC)">{{.Timestamp}}</td>
-      <td data-label="Actor">{{.Actor}}</td>
-      <td data-label="Action">{{.Action}}</td>
-      <td data-label="Target">{{.Target}}</td>
-    </tr>
-    {{else}}
-    <tr><td colspan="4">No matching entries.</td></tr>
-    {{end}}
-  </table>
+    <table class="nc-table nc-table-fields">
+        <tr><th>Time (UTC)</th><th>Actor</th><th>Action</th><th>Target</th></tr>
+        {{range .Entries}}
+        <tr>
+            <td data-label="Time (UTC)">{{.Timestamp}}</td>
+            <td data-label="Actor">{{.Actor}}</td>
+            <td data-label="Action">{{.Action}}</td>
+            <td data-label="Target">{{.Target}}</td>
+        </tr>
+        {{else}}
+        <tr><td colspan="4">No matching entries.</td></tr>
+        {{end}}
+    </table>
 </div>
 {{end}}

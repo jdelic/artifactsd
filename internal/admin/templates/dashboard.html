@@ -1,24 +1,24 @@
 {{define "dashboard"}}
 <div class="nc-panel" data-label="Stats">
-  <div class="nc-stats-grid">
-    <div class="nc-stat"><span class="nc-stat-value">{{.Stats.Collections}}</span><span class="nc-stat-label">Collections</span></div>
-    <div class="nc-stat"><span class="nc-stat-value">{{.Stats.Files}}</span><span class="nc-stat-label">Files</span></div>
-    <div class="nc-stat"><span class="nc-stat-value">{{.Stats.Folders}}</span><span class="nc-stat-label">Folders</span></div>
-    <div class="nc-stat"><span class="nc-stat-value">{{.Stats.Shares}}</span><span class="nc-stat-label">Shares</span></div>
-    <div class="nc-stat"><span class="nc-stat-value">{{.Stats.ActiveTokens}}</span><span class="nc-stat-label">Active tokens</span></div>
-    <div class="nc-stat"><span class="nc-stat-value">{{.Stats.Blobs}}</span><span class="nc-stat-label">Blobs</span></div>
-    <div class="nc-stat nc-stat-wide"><span class="nc-stat-value">{{.Stats.StorageReadable}}</span><span class="nc-stat-label">Storage used</span></div>
-  </div>
+    <div class="nc-stats-grid">
+        <div class="nc-stat"><span class="nc-stat-value">{{.Stats.Collections}}</span><span class="nc-stat-label">Collections</span></div>
+        <div class="nc-stat"><span class="nc-stat-value">{{.Stats.Files}}</span><span class="nc-stat-label">Files</span></div>
+        <div class="nc-stat"><span class="nc-stat-value">{{.Stats.Folders}}</span><span class="nc-stat-label">Folders</span></div>
+        <div class="nc-stat"><span class="nc-stat-value">{{.Stats.Shares}}</span><span class="nc-stat-label">Shares</span></div>
+        <div class="nc-stat"><span class="nc-stat-value">{{.Stats.ActiveTokens}}</span><span class="nc-stat-label">Active tokens</span></div>
+        <div class="nc-stat"><span class="nc-stat-value">{{.Stats.Blobs}}</span><span class="nc-stat-label">Blobs</span></div>
+        <div class="nc-stat nc-stat-wide"><span class="nc-stat-value">{{.Stats.StorageReadable}}</span><span class="nc-stat-label">Storage used</span></div>
+    </div>
 </div>
 <div class="nc-panel" data-label="Maintenance">
-  <p class="nc-help">Runs the expiry sweep now — the same pass the janitor runs
-    automatically on a schedule. It deletes files, collections, and shares whose
-    expiry has passed, expires stale pending upload sessions, and unlinks blobs
-    left unreferenced as a result. Each deletion is recorded in the audit log.
-    Nothing that has not expired is touched.</p>
-  <button class="nc-button" type="button" data-shortcut="c"
-          hx-post="{{.AdminPath}}/maintenance/cleanup"
-          hx-target="#cleanup-result" hx-swap="innerHTML">Run cleanup</button>
-  <div id="cleanup-result" class="nc-cleanup-result"></div>
+    <p class="nc-help">Runs the expiry sweep now — the same pass the janitor runs
+        automatically on a schedule. It deletes files, collections, and shares whose
+        expiry has passed, expires stale pending upload sessions, and unlinks blobs
+        left unreferenced as a result. Each deletion is recorded in the audit log.
+        Nothing that has not expired is touched.</p>
+    <button class="nc-button" type="button" data-shortcut="c"
+            hx-post="{{.AdminPath}}/maintenance/cleanup"
+            hx-target="#cleanup-result" hx-swap="innerHTML">Run cleanup</button>
+    <div id="cleanup-result" class="nc-cleanup-result"></div>
 </div>
 {{end}}
